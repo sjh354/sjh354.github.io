@@ -240,7 +240,7 @@ async fn admin_flow() {
     let cookie = res.cookie.split(';').next().unwrap().to_string();
 
     let res = send(&app, get_req("/admin", &cookie)).await;
-    assert!(res.status == 200 && res.body.contains("me@example.com"));
+    assert!(res.status == 200 && res.body.contains("Posts (0)"));
     assert_eq!(
         send(&app, get_req("/login", &cookie)).await.location,
         "/admin"

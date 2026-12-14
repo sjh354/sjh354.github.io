@@ -76,22 +76,24 @@ pub struct ProjectRow {
 #[derive(Template)]
 #[template(path = "admin/index.html")]
 struct Index {
-    email: String,
     posts: Vec<PostRow>,
     projects: Vec<ProjectRow>,
 }
 
 fn status(published_at: Option<&DateTime<FixedOffset>>) -> String {
     match published_at {
-        None => "초안".into(),
+        None => "Draft".into(),
         Some(t) if *t > Utc::now() => {
-            format!("예약 {}", t.with_timezone(&kst()).format("%Y-%m-%d %H:%M"))
+            format!(
+                "Scheduled {}",
+                t.with_timezone(&kst()).format("%Y-%m-%d %H:%M")
+            )
         }
         Some(t) => t.with_timezone(&kst()).format("%Y-%m-%d").to_string(),
     }
 }
 
-pub async fn index(State(state): State<AppState>, admin: Admin) -> Result<Response> {
+pub async fn index(State(state): State<AppState>, _admin: Admin) -> Result<Response> {
     let posts = posts::Entity::find()
         .order_by_desc(posts::Column::PublishedAt)
         .all(&state.db)
@@ -114,14 +116,7 @@ pub async fn index(State(state): State<AppState>, admin: Admin) -> Result<Respon
             title: p.title,
         })
         .collect();
-    page(
-        Index {
-            email: admin.email,
-            posts,
-            projects,
-        },
-        StatusCode::OK,
-    )
+    page(Index { posts, projects }, StatusCode::OK)
 }
 
 #[derive(Deserialize, Default)]
@@ -147,6 +142,32 @@ struct PostEdit {
     error: Option<String>,
     saved: bool,
     public_url: Option<String>,
+    choices: Choices,
+}
+
+pub struct Choices {
+    pub categories: Vec<String>,
+    pub tags: Vec<String>,
+}
+
+fn by_use(names: impl Iterator<Item = String>) -> Vec<String> {
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for name in names.filter(|n| !n.is_empty()) {
+        match counts.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, c)) => *c += 1,
+            None => counts.push((name, 1)),
+        }
+    }
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    counts.into_iter().map(|(n, _)| n).collect()
+}
+
+async fn choices(state: &AppState) -> Result<Choices> {
+    let all = posts::Entity::find().all(&state.db).await?;
+    Ok(Choices {
+        categories: by_use(all.iter().map(|p| p.category.clone())),
+        tags: by_use(all.into_iter().flat_map(|p| p.tags)),
+    })
 }
 
 #[derive(Deserialize)]
@@ -159,7 +180,7 @@ fn public_url(p: &posts::Model) -> Option<String> {
     (*at <= Utc::now()).then(|| format!("/blog/{}/", p.slug))
 }
 
-pub async fn new_post(_admin: Admin) -> Result<Response> {
+pub async fn new_post(State(state): State<AppState>, _admin: Admin) -> Result<Response> {
     page(
         PostEdit {
             id: None,
@@ -167,6 +188,7 @@ pub async fn new_post(_admin: Admin) -> Result<Response> {
             error: None,
             saved: false,
             public_url: None,
+            choices: choices(&state).await?,
         },
         StatusCode::OK,
     )
@@ -185,6 +207,7 @@ pub async fn edit_post(
         PostEdit {
             id: Some(id),
             public_url: public_url(&p),
+            choices: choices(&state).await?,
             form: PostForm {
                 published_at: p
                     .published_at
@@ -264,6 +287,7 @@ pub async fn create_post(
                     error: Some(error),
                     saved: false,
                     public_url: None,
+                    choices: choices(&state).await?,
                 },
                 StatusCode::UNPROCESSABLE_ENTITY,
             )
@@ -304,6 +328,7 @@ pub async fn update_post(
                 PostEdit {
                     id: Some(id),
                     public_url: public_url(&p),
+                    choices: choices(&state).await?,
                     form: f,
                     error: Some(error),
                     saved: false,

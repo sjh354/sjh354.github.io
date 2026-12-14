@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{% block title %}관리{% endblock %} · sjh354.xyz</title>
+<title>{% block title %}Admin{% endblock %} · sjh354.xyz</title>
 <link rel="stylesheet" href="/static/site.css">
 <style>
 body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-size:15px;word-break:normal}
@@ -21,7 +21,7 @@ td.num{width:110px;color:var(--mute);white-space:nowrap}
 .btn,button.btn{display:inline-block;font:inherit;padding:7px 14px;border:1px solid var(--rule);background:var(--ink);color:var(--bg);border-radius:4px;cursor:pointer;text-decoration:none}
 .btn.ghost{background:none;color:var(--ink)}
 .btn.danger{background:none;color:#c1121f;border-color:#c1121f}
-form.edit{display:grid;gap:14px}
+form.edit{display:grid;gap:14px;margin-top:24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 label{display:grid;gap:4px;color:var(--mute);font-size:14px}
 input[type=text],input[type=url],input[type=number],input[type=datetime-local],textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--hair);border-radius:4px;padding:7px 9px;width:100%}
@@ -35,6 +35,18 @@ textarea{min-height:140px;font-family:ui-monospace,monospace}
 .grip{width:28px;cursor:grab;touch-action:none;user-select:none;color:var(--mute);text-align:center}
 tr.dragging{background:var(--tint)}
 tr.dragging .grip{cursor:grabbing}
+.view{margin:16px 0 -8px;text-align:right}
+.field{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.picker{position:relative}
+.picker-box{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:38px;padding:4px 6px;border:1px solid var(--hair);border-radius:4px;background:var(--bg);cursor:text}
+.picker-box:focus-within{border-color:var(--rule)}
+.picker .picker-input{flex:1;width:auto;min-width:80px;border:0;outline:0;background:none;padding:3px}
+.chip{display:inline-flex;align-items:center;gap:2px;padding:1px 4px 1px 8px;border-radius:3px;background:light-dark(#e6e8ec,#2a2f38);color:var(--ink);font-size:14px;line-height:22px;white-space:nowrap}
+.chip button{border:0;background:none;color:var(--mute);font:inherit;padding:0 4px;cursor:pointer}
+.picker-menu{position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--hair);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.picker-menu li{padding:5px 6px;border-radius:4px;cursor:pointer;color:var(--ink);font-size:14px}
+.picker-menu li.active{background:var(--tint)}
+.picker-menu .create{color:var(--mute)}
 .thumb img{max-width:320px;border:1px solid var(--hair)}
 .actions{display:flex;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--hair)}
 </style>
@@ -43,8 +55,8 @@ tr.dragging .grip{cursor:grabbing}
 <body>
 <div class="page">
 <nav>
- <b><a href="/admin">관리</a></b>
- <div><a href="/admin/posts/new">새 글</a><a href="/admin/projects/new">새 프로젝트</a><a href="/">사이트 보기</a><form method="post" action="/admin/logout"><button>로그아웃</button></form></div>
+ <b><a href="/admin">Admin</a></b>
+ <div><a href="/admin/posts/new">New post</a><a href="/admin/projects/new">New project</a><a href="/">View site</a><form method="post" action="/admin/logout"><button>Log out</button></form></div>
 </nav>
 {% block content %}{% endblock %}
 </div>

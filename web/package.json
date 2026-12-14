@@ -10,6 +10,6 @@
     "esbuild": "0.28.2"
   },
   "scripts": {
-    "build": "esbuild src/math.js src/editor.js --bundle --minify --format=esm --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --asset-names=[name]-[hash] --outdir=dist"
+    "build": "esbuild src/math.js src/editor.js src/picker.js --bundle --minify --format=esm --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --asset-names=[name]-[hash] --outdir=dist"
   }
 }
