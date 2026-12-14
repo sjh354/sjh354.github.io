@@ -98,6 +98,7 @@ fn router(db: DatabaseConnection, config: Config) -> Router {
         .route("/cv", get(pages::cv))
         .route("/feed.xml", get(pages::feed))
         .route("/sitemap.xml", get(pages::sitemap))
+        .route("/robots.txt", get(pages::robots))
         .route("/static/site.css", get(pages::css))
         .route("/static/photo.jpg", get(pages::photo))
         .route("/highlight.css", get(pages::highlight_css))

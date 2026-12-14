@@ -325,6 +325,16 @@ pub async fn sitemap(State(state): State<AppState>) -> Result<Response> {
         .into_response())
 }
 
+pub async fn robots() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        format!(
+            "User-agent: *\nDisallow:\n\nSitemap: {}/sitemap.xml\n",
+            site_url()
+        ),
+    )
+}
+
 pub async fn css() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/css; charset=utf-8")],

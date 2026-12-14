@@ -40,14 +40,14 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 
 ## 기존 Jekyll 글 이전
 
-`scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 글은 같은 slug가 있으면 덮어쓰고, 프로젝트는 `projects` 테이블이 비어 있을 때만 넣습니다.
+Jekyll 파일은 이 브랜치에서 지웠으므로, 이전할 때는 Jekyll 마지막 커밋(`bdfbfe0`)을 따로 꺼내서 읽습니다. `scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 글은 같은 slug가 있으면 덮어쓰고, 프로젝트는 `projects` 테이블이 비어 있을 때만 넣습니다.
 
 ```bash
-python3 scripts/import_jekyll.py . --sql /tmp/import.sql --media media
+git worktree add /tmp/jekyll-src bdfbfe0
+python3 scripts/import_jekyll.py /tmp/jekyll-src --sql /tmp/import.sql --media media
 docker exec -i blog-dev-db-1 psql -v ON_ERROR_STOP=1 -U blog < /tmp/import.sql
+git worktree remove /tmp/jekyll-src
 ```
-
-운영 DB 이전을 마칠 때까지 `_posts/`, `_projects/`, `assets/img/blog/`는 지우지 않습니다.
 
 ## 문서만 변경한 경우의 CI
 

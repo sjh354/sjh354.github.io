@@ -103,4 +103,6 @@ async fn public_pages() {
     assert!(xml.contains("<title>Paper &lt;One&gt;</title>") && !xml.contains("Draft"));
     let (_, _, xml) = get(&app, "/sitemap.xml").await;
     assert!(xml.contains("/blog/2025/note/</loc>") && !xml.contains("later"));
+    let (status, _, robots) = get(&app, "/robots.txt").await;
+    assert!(status == 200 && robots.contains("Sitemap: https://sjh354.xyz/sitemap.xml"));
 }
