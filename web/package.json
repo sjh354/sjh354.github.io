@@ -1,0 +1,11 @@
+{
+  "name": "blog-web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@milkdown/crepe": "7.25.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
