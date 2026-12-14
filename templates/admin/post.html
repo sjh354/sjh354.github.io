@@ -8,11 +8,11 @@
 <form class="edit" method="post" action="{% if let Some(id) = id %}/admin/posts/{{ id }}{% else %}/admin/posts{% endif %}">
  <label>제목<input type="text" name="title" value="{{ form.title }}" required></label>
  <div class="grid">
-  <label>카테고리 (논문읽기면 Paper reviews)<input type="text" name="category" value="{{ form.category }}" list="categories"></label>
-  <label>공개 시각 (비우면 초안)<input type="datetime-local" name="published_at" value="{{ form.published_at }}"></label>
+  <label>Category<input type="text" name="category" value="{{ form.category }}" list="categories"></label>
+  <label>Publish<input type="datetime-local" name="published_at" value="{{ form.published_at }}"></label>
  </div>
- <label>태그 (쉼표로 구분)<input type="text" name="tags" value="{{ form.tags }}"></label>
- <label>설명<input type="text" name="description" value="{{ form.description }}"></label>
+ <label>태그<input type="text" name="tags" value="{{ form.tags }}"></label>
+ <label>meta<input type="text" name="description" value="{{ form.description }}"></label>
  <textarea id="body" name="body_md">{{ form.body_md }}</textarea>
  <div id="editor"></div>
  <div class="actions"><button class="btn">저장</button><a class="btn ghost" href="/admin">목록</a></div>

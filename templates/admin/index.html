@@ -9,10 +9,10 @@
  </tbody>
 </table>
 <div class="bar"><h2>프로젝트 {{ projects.len() }}개</h2><a class="btn" href="/admin/projects/new">새 프로젝트</a></div>
-<p class="hint" id="order-msg">⠿를 끌어 순서를 바꾸면 바로 저장됩니다.</p>
+<p class="hint" id="order-msg"></p>
 <table>
  <tbody id="project-list">
- {% for p in projects %}<tr data-id="{{ p.id }}"><td class="grip" title="끌어서 순서 바꾸기">⠿</td><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td></tr>{% endfor %}
+ {% for p in projects %}<tr data-id="{{ p.id }}"><td class="grip">⠿</td><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td></tr>{% endfor %}
  </tbody>
 </table>
 <script>
