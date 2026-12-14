@@ -2,8 +2,6 @@
 node_modules/
 .idea
 __pycache__/
-web/roundtrip/dist/
-web/roundtrip/posts.json
 /target
 .env
 /media
