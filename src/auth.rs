@@ -27,19 +27,29 @@ pub struct AccessConfig {
 
 impl AccessConfig {
     pub fn from_env() -> Option<Self> {
-        let team = std::env::var("CF_ACCESS_TEAM_DOMAIN").ok()?;
-        let team = team.trim_end_matches('/').to_string();
-        let audience = std::env::var("CF_ACCESS_AUD").ok()?;
-        let emails = std::env::var("ADMIN_EMAILS").ok()?;
+        Self::new(
+            &std::env::var("CF_ACCESS_TEAM_DOMAIN").ok()?,
+            &std::env::var("CF_ACCESS_AUD").ok()?,
+            &std::env::var("ADMIN_EMAILS").ok()?,
+        )
+    }
+
+    fn new(team: &str, audience: &str, emails: &str) -> Option<Self> {
+        let team = team.trim().trim_end_matches('/');
+        let audience = audience.trim();
+        let emails: Vec<String> = emails
+            .split(',')
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        if !team.starts_with("https://") || audience.is_empty() || emails.is_empty() {
+            return None;
+        }
         Some(Self {
             certs_url: format!("{team}/cdn-cgi/access/certs"),
-            issuer: team,
-            audience,
-            emails: emails
-                .split(',')
-                .map(|e| e.trim().to_lowercase())
-                .filter(|e| !e.is_empty())
-                .collect(),
+            issuer: team.to_string(),
+            audience: audience.to_string(),
+            emails,
         })
     }
 }
@@ -240,4 +250,33 @@ pub async fn logout(State(state): State<AppState>, _admin: Admin, headers: Heade
         ),
     );
     res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_or_partial_settings_disable_login() {
+        assert!(AccessConfig::new("", "aud", "me@example.com").is_none());
+        assert!(
+            AccessConfig::new("https://t.cloudflareaccess.com", "", "me@example.com").is_none()
+        );
+        assert!(AccessConfig::new("https://t.cloudflareaccess.com", "aud", " , ").is_none());
+        assert!(
+            AccessConfig::new("http://t.cloudflareaccess.com", "aud", "me@example.com").is_none()
+        );
+        let c = AccessConfig::new(
+            "https://t.cloudflareaccess.com/",
+            "aud",
+            "Me@Example.com, b@x.io",
+        )
+        .unwrap();
+        assert_eq!(c.issuer, "https://t.cloudflareaccess.com");
+        assert_eq!(
+            c.certs_url,
+            "https://t.cloudflareaccess.com/cdn-cgi/access/certs"
+        );
+        assert_eq!(c.emails, ["me@example.com", "b@x.io"]);
+    }
 }
