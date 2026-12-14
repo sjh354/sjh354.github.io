@@ -17,3 +17,4 @@ web/roundtrip/posts.json
 /target
 .env
 /media
+web/dist/

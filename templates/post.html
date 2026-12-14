@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Jaehun Song{% endblock %}
+{% block head %}{% if !description.is_empty() %}<meta name="description" content="{{ description }}">{% endif %}
+<link rel="stylesheet" href="/highlight.css">
+{% if math %}<link rel="stylesheet" href="/assets/math.css"><script type="module" src="/assets/math.js"></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="narrow">
+<header class="post-head">
+ <h1>{{ title }}</h1>
+ <p class="meta">{{ date }}{% if !category.is_empty() %} &nbsp;·&nbsp; <a href="{{ category_url }}">{{ category }}</a>{% endif %}</p>
+ {% if !tags.is_empty() %}<p class="meta">{% for t in tags %}{% if !loop.first %} · {% endif %}<a href="/blog/tag/{{ t }}/">#{{ t }}</a>{% endfor %}</p>{% endif %}
+</header>
+<article>
+{{ body|safe }}
+</article>
+</div>
+{% endblock %}

@@ -11,6 +11,7 @@ pub mod posts {
         pub description: String,
         pub category: String,
         pub body_md: String,
+        pub tags: Vec<String>,
         pub published_at: Option<DateTimeWithTimeZone>,
         pub created_at: DateTimeWithTimeZone,
         pub updated_at: DateTimeWithTimeZone,

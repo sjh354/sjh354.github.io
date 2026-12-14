@@ -5,7 +5,34 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(Init)]
+        vec![Box::new(Init), Box::new(PostTags)]
+    }
+}
+
+struct PostTags;
+
+impl MigrationName for PostTags {
+    fn name(&self) -> &str {
+        "m20261214_000002_post_tags"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for PostTags {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared("ALTER TABLE posts ADD COLUMN tags TEXT[] NOT NULL DEFAULT '{}';")
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared("ALTER TABLE posts DROP COLUMN tags;")
+            .await?;
+        Ok(())
     }
 }
 

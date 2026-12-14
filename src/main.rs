@@ -1,6 +1,7 @@
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result};
+use axum::{extract::Request, ServiceExt};
 use clap::{Parser, Subcommand};
 use sea_orm::{ConnectOptions, Database};
 use sea_orm_migration::MigratorTrait;
@@ -38,15 +39,22 @@ async fn main() -> Result<()> {
             let addr: SocketAddr = std::env::var("BIND_ADDR")
                 .unwrap_or_else(|_| "127.0.0.1:8080".into())
                 .parse()?;
-            let media_dir =
-                PathBuf::from(std::env::var("MEDIA_DIR").unwrap_or_else(|_| "media".into()));
+            let dirs = blog::Dirs {
+                media: PathBuf::from(std::env::var("MEDIA_DIR").unwrap_or_else(|_| "media".into())),
+                assets: PathBuf::from(
+                    std::env::var("ASSETS_DIR").unwrap_or_else(|_| "web/dist".into()),
+                ),
+            };
             let listener = tokio::net::TcpListener::bind(addr).await?;
             tracing::info!(%addr, "serving");
-            axum::serve(listener, blog::router(db, media_dir))
-                .with_graceful_shutdown(async {
-                    let _ = tokio::signal::ctrl_c().await;
-                })
-                .await?;
+            axum::serve(
+                listener,
+                ServiceExt::<Request>::into_make_service(blog::app(db, dirs)),
+            )
+            .with_graceful_shutdown(async {
+                let _ = tokio::signal::ctrl_c().await;
+            })
+            .await?;
         }
     }
     Ok(())

@@ -3,9 +3,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@milkdown/crepe": "7.25.0"
+    "@milkdown/crepe": "7.25.0",
+    "katex": "0.19.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "build": "esbuild src/math.js --bundle --minify --format=esm --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --asset-names=[name]-[hash] --outdir=dist"
   }
 }
