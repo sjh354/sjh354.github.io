@@ -5,7 +5,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(Init), Box::new(PostTags)]
+        vec![Box::new(Init), Box::new(PostTags), Box::new(Sessions)]
     }
 }
 
@@ -93,6 +93,40 @@ CREATE TABLE projects (
         manager
             .get_connection()
             .execute_unprepared("DROP TABLE post_revisions; DROP TABLE posts; DROP TABLE projects;")
+            .await?;
+        Ok(())
+    }
+}
+
+struct Sessions;
+
+impl MigrationName for Sessions {
+    fn name(&self) -> &str {
+        "m20261214_000003_sessions"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for Sessions {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(
+                "CREATE TABLE sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    email TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    expires_at TIMESTAMPTZ NOT NULL
+                );",
+            )
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared("DROP TABLE sessions;")
             .await?;
         Ok(())
     }

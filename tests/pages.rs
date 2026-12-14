@@ -49,9 +49,11 @@ async fn public_pages() {
     std::fs::write(media.join("a.txt"), "hi").unwrap();
     let app = blog::app(
         db,
-        blog::Dirs {
+        blog::Config {
             media,
             assets: std::env::temp_dir(),
+            access: None,
+            dev_login: None,
         },
     );
 

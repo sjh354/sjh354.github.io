@@ -28,6 +28,16 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 
 테스트는 `TEST_DATABASE_URL` DB의 `posts`, `projects` 테이블을 비우므로 개발 DB와 다른 DB를 지정합니다.
 
+## 관리 화면
+
+공개 페이지에는 관리 화면으로 가는 링크가 없습니다. `/login`에 직접 접속해야 로그인할 수 있습니다.
+
+- Cloudflare Access에서 `sjh354.xyz/login` 경로만 보호하는 Self-hosted 애플리케이션을 만들고, 허용 이메일 정책을 붙입니다.
+- 서버는 `Cf-Access-Jwt-Assertion` 헤더의 JWT를 팀 공개 키로 검증하고, audience·발급자·만료·`ADMIN_EMAILS`를 확인한 뒤 14일짜리 세션 쿠키를 발급합니다.
+- 로그인하지 않은 상태에서 `/login`과 `/admin`은 404로 응답합니다.
+- 설정값: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS` (`.env.example` 참고)
+- 로컬에서는 디버그 빌드에서만 `DEV_LOGIN_EMAIL`로 검증 없이 로그인할 수 있습니다.
+
 ## 기존 Jekyll 글 이전
 
 `scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 같은 slug가 있으면 덮어씁니다.

@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if id.is_some() %}{{ form.title }}{% else %}새 글{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/assets/editor.css"><script type="module" src="/assets/editor.js"></script>{% endblock %}
+{% block content %}
+<div class="bar"><h1>{% if id.is_some() %}글 편집{% else %}새 글{% endif %}</h1>{% if let Some(url) = public_url %}<a href="{{ url }}">공개 페이지 보기</a>{% endif %}</div>
+{% if saved %}<p class="note">저장했습니다.</p>{% endif %}
+{% if let Some(e) = error %}<p class="note err">{{ e }}</p>{% endif %}
+<form class="edit" method="post" action="{% if let Some(id) = id %}/admin/posts/{{ id }}{% else %}/admin/posts{% endif %}">
+ <label>제목<input type="text" name="title" value="{{ form.title }}" required></label>
+ <div class="grid">
+  <label>slug (주소: /blog/연도/slug/)<input type="text" name="slug" value="{{ form.slug }}" required pattern="[A-Za-z0-9_\-][A-Za-z0-9_.\-]*"></label>
+  <label>카테고리 (논문읽기면 Paper reviews)<input type="text" name="category" value="{{ form.category }}" list="categories"></label>
+  <label>공개 시각 (비우면 초안)<input type="datetime-local" name="published_at" value="{{ form.published_at }}"></label>
+ </div>
+ <label>태그 (쉼표로 구분)<input type="text" name="tags" value="{{ form.tags }}"></label>
+ <label>설명<input type="text" name="description" value="{{ form.description }}"></label>
+ <textarea id="body" name="body_md">{{ form.body_md }}</textarea>
+ <div id="editor"></div>
+ <div class="actions"><button class="btn">저장</button><a class="btn ghost" href="/admin">목록</a></div>
+</form>
+<datalist id="categories"><option value="논문읽기"><option value="개발"><option value="일기"><option value="PS"></datalist>
+{% if let Some(id) = id %}
+<form method="post" action="/admin/posts/{{ id }}/delete" onsubmit="return confirm('이 글을 삭제할까요? 되돌릴 수 없습니다.')"><p><button class="btn danger">글 삭제</button></p></form>
+{% endif %}
+{% endblock %}

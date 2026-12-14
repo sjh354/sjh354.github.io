@@ -1,0 +1,18 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<div class="bar"><h1>관리</h1><span class="mute">{{ email }}</span></div>
+<div class="bar"><h2>글 {{ posts.len() }}개</h2><a class="btn" href="/admin/posts/new">새 글</a></div>
+<table>
+ <thead><tr><th>제목</th><th>공개</th></tr></thead>
+ <tbody>
+ {% for p in posts %}<tr><td><a href="/admin/posts/{{ p.id }}">{{ p.title }}</a></td><td class="num">{{ p.status }}</td></tr>{% endfor %}
+ </tbody>
+</table>
+<div class="bar"><h2>프로젝트 {{ projects.len() }}개</h2><a class="btn" href="/admin/projects/new">새 프로젝트</a></div>
+<table>
+ <thead><tr><th>제목</th><th>순서</th></tr></thead>
+ <tbody>
+ {% for p in projects %}<tr><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td><td class="num">{{ p.sort_order }}</td></tr>{% endfor %}
+ </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}관리{% endblock %} · sjh354.xyz</title>
+<link rel="stylesheet" href="/static/site.css">
+<style>
+body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-size:15px;word-break:normal}
+.page{max-width:1100px}
+nav form{display:inline}
+nav button{font:inherit;background:none;border:0;padding:8px 0;color:var(--ink);cursor:pointer}
+h1{font-size:24px;text-align:left;margin:28px 0 16px}
+h2{text-align:left;letter-spacing:0;font-size:17px;margin:32px 0 10px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--hair);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.num{width:110px;color:var(--mute);white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.btn,button.btn{display:inline-block;font:inherit;padding:7px 14px;border:1px solid var(--rule);background:var(--ink);color:var(--bg);border-radius:4px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:none;color:var(--ink)}
+.btn.danger{background:none;color:#c1121f;border-color:#c1121f}
+form.edit{display:grid;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label{display:grid;gap:4px;color:var(--mute);font-size:14px}
+input[type=text],input[type=url],input[type=number],input[type=datetime-local],textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--hair);border-radius:4px;padding:7px 9px;width:100%}
+textarea{min-height:140px;font-family:ui-monospace,monospace}
+#body{min-height:60vh}
+.note{padding:10px 12px;border-radius:4px;background:var(--tint);margin:0}
+.note.err{color:#c1121f}
+#editor{border:1px solid var(--hair);border-radius:4px;min-height:60vh}
+#editor .milkdown{--crepe-font-default:"STIX Two Text","Noto Serif KR",Georgia,serif}
+.thumb img{max-width:320px;border:1px solid var(--hair)}
+.actions{display:flex;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--hair)}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="page">
+<nav>
+ <b><a href="/admin">관리</a></b>
+ <div><a href="/admin/posts/new">새 글</a><a href="/admin/projects/new">새 프로젝트</a><a href="/">사이트 보기</a><form method="post" action="/admin/logout"><button>로그아웃</button></form></div>
+</nav>
+{% block content %}{% endblock %}
+</div>
+</body>
+</html>

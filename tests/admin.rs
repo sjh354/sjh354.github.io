@@ -1,0 +1,387 @@
+use std::process::{Command, Stdio};
+use std::{io::Write, path::PathBuf};
+
+use axum::{body::Body, http::Request, routing::get, Json, Router};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use blog::auth::AccessConfig;
+use http_body_util::BodyExt;
+use jsonwebtoken::{encode, EncodingKey, Header};
+use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
+use sea_orm_migration::MigratorTrait;
+use serde_json::json;
+use tower::ServiceExt;
+
+fn openssl(args: &[&str], input: Option<&[u8]>) -> Vec<u8> {
+    let mut child = Command::new("openssl")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("openssl is needed for this test");
+    if let Some(input) = input {
+        child.stdin.take().unwrap().write_all(input).unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    out.stdout
+}
+
+struct Key {
+    pem: Vec<u8>,
+    jwk: serde_json::Value,
+}
+
+fn new_key(kid: &str) -> Key {
+    let pem = openssl(&["genrsa", "2048"], None);
+    let modulus = String::from_utf8(openssl(&["rsa", "-noout", "-modulus"], Some(&pem))).unwrap();
+    let hex = modulus.trim().trim_start_matches("Modulus=");
+    let n: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect();
+    Key {
+        jwk: json!({"kid": kid, "kty": "RSA", "alg": "RS256", "use": "sig",
+                    "e": URL_SAFE_NO_PAD.encode([1, 0, 1]), "n": URL_SAFE_NO_PAD.encode(n)}),
+        pem,
+    }
+}
+
+fn token(key: &Key, kid: &str, iss: &str, aud: &str, email: &str, exp_in: i64) -> String {
+    let mut header = Header::new(jsonwebtoken::Algorithm::RS256);
+    header.kid = Some(kid.into());
+    let exp = chrono::Utc::now().timestamp() + exp_in;
+    encode(
+        &header,
+        &json!({"iss": iss, "aud": [aud], "email": email, "exp": exp, "iat": exp - 3600}),
+        &EncodingKey::from_rsa_pem(&key.pem).unwrap(),
+    )
+    .unwrap()
+}
+
+struct Res {
+    status: u16,
+    location: String,
+    cookie: String,
+    body: String,
+}
+
+async fn send(app: &blog::App, req: Request<Body>) -> Res {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let h = |n: &str| {
+        res.headers()
+            .get(n)
+            .map(|v| v.to_str().unwrap().to_string())
+            .unwrap_or_default()
+    };
+    let (status, location, cookie) = (res.status().as_u16(), h("location"), h("set-cookie"));
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    Res {
+        status,
+        location,
+        cookie,
+        body: String::from_utf8_lossy(&body).into_owned(),
+    }
+}
+
+fn get_req(path: &str, cookie: &str) -> Request<Body> {
+    Request::get(path)
+        .header("cookie", cookie)
+        .body(Body::empty())
+        .unwrap()
+}
+
+fn form(path: &str, cookie: &str, body: &str) -> Request<Body> {
+    Request::post(path)
+        .header("cookie", cookie)
+        .header("host", "localhost")
+        .header("origin", "http://localhost")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+fn multipart(path: &str, cookie: &str, fields: &[(&str, &[u8])]) -> Request<Body> {
+    let mut body = Vec::new();
+    for (name, value) in fields {
+        let file = if *name == "file" || *name == "thumbnail" {
+            "; filename=\"x\""
+        } else {
+            ""
+        };
+        body.extend_from_slice(
+            format!("--BOUNDARY\r\ncontent-disposition: form-data; name=\"{name}\"{file}\r\n\r\n")
+                .as_bytes(),
+        );
+        body.extend_from_slice(value);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(b"--BOUNDARY--\r\n");
+    Request::post(path)
+        .header("cookie", cookie)
+        .header("content-type", "multipart/form-data; boundary=BOUNDARY")
+        .body(Body::from(body))
+        .unwrap()
+}
+
+async fn count(db: &DatabaseConnection, sql: &str) -> i64 {
+    let row = db
+        .query_one(sea_orm::Statement::from_string(
+            sea_orm::DatabaseBackend::Postgres,
+            sql,
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    row.try_get_by_index::<i64>(0).unwrap()
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+#[tokio::test]
+async fn admin_flow() {
+    let url =
+        std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL for a disposable database");
+    let db = Database::connect(url).await.unwrap();
+    migration::Migrator::up(&db, None).await.unwrap();
+    db.execute_unprepared("TRUNCATE posts, projects, sessions RESTART IDENTITY CASCADE;")
+        .await
+        .unwrap();
+
+    let key = new_key("good");
+    let stranger = new_key("good");
+    let jwks = json!({"keys": [key.jwk.clone()]});
+    let certs = Router::new().route(
+        "/cdn-cgi/access/certs",
+        get(move || {
+            let jwks = jwks.clone();
+            async move { Json(jwks) }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let issuer = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, certs).await.unwrap() });
+
+    let media: PathBuf =
+        std::env::temp_dir().join(format!("blog-admin-test-{}", std::process::id()));
+    let app = blog::app(
+        db.clone(),
+        blog::Config {
+            media: media.clone(),
+            assets: std::env::temp_dir(),
+            access: Some(AccessConfig {
+                certs_url: format!("{issuer}/cdn-cgi/access/certs"),
+                issuer: issuer.clone(),
+                audience: "aud-tag".into(),
+                emails: vec!["me@example.com".into()],
+            }),
+            dev_login: None,
+        },
+    );
+
+    assert_eq!(send(&app, get_req("/admin", "")).await.status, 404);
+    assert_eq!(send(&app, get_req("/login", "")).await.status, 404);
+    let login = |t: String| {
+        Request::get("/login")
+            .header("cf-access-jwt-assertion", t)
+            .body(Body::empty())
+            .unwrap()
+    };
+    for bad in [
+        token(&key, "good", &issuer, "other-aud", "me@example.com", 600),
+        token(
+            &key,
+            "good",
+            "https://evil.example",
+            "aud-tag",
+            "me@example.com",
+            600,
+        ),
+        token(&key, "good", &issuer, "aud-tag", "someone@example.com", 600),
+        token(&key, "good", &issuer, "aud-tag", "me@example.com", -600),
+        token(&stranger, "good", &issuer, "aud-tag", "me@example.com", 600),
+        token(&key, "missing", &issuer, "aud-tag", "me@example.com", 600),
+    ] {
+        let res = send(&app, login(bad)).await;
+        assert_eq!((res.status, res.cookie.as_str()), (404, ""));
+    }
+    assert_eq!(count(&db, "SELECT count(*) FROM sessions").await, 0);
+
+    let res = send(
+        &app,
+        login(token(
+            &key,
+            "good",
+            &issuer,
+            "aud-tag",
+            "Me@Example.com",
+            600,
+        )),
+    )
+    .await;
+    assert_eq!((res.status, res.location.as_str()), (303, "/admin"));
+    assert!(
+        res.cookie.contains("HttpOnly")
+            && res.cookie.contains("SameSite=Lax")
+            && res.cookie.contains("Secure")
+    );
+    let cookie = res.cookie.split(';').next().unwrap().to_string();
+
+    let res = send(&app, get_req("/admin", &cookie)).await;
+    assert!(res.status == 200 && res.body.contains("me@example.com"));
+    assert_eq!(
+        send(&app, get_req("/login", &cookie)).await.location,
+        "/admin"
+    );
+    assert_eq!(
+        send(&app, get_req("/admin/posts/new", &cookie))
+            .await
+            .status,
+        200
+    );
+
+    let post = "title=Hello+%3Cworld%3E&slug=hello&category=%EA%B0%9C%EB%B0%9C&tags=Rust%2C+Web_Dev&description=d&published_at=2026-01-02T09%3A30&body_md=%23+Hi%0D%0A%0D%0Atext";
+    let mut evil = form("/admin/posts", &cookie, post);
+    evil.headers_mut()
+        .insert("origin", "https://evil.example".parse().unwrap());
+    assert_eq!(send(&app, evil).await.status, 403);
+    assert_eq!(send(&app, form("/admin/posts", "", post)).await.status, 404);
+
+    let res = send(&app, form("/admin/posts", &cookie, post)).await;
+    assert_eq!(
+        (res.status, res.location.as_str()),
+        (303, "/admin/posts/1?saved=1")
+    );
+    let res = send(&app, get_req("/blog/2026/hello/", "")).await;
+    assert!(
+        res.status == 200
+            && res.body.contains(r#"<h1 id="hi">Hi"#)
+            && res.body.contains("Hello &#60;world&#62;")
+    );
+    assert!(res.body.contains(r#"href="/blog/tag/web-dev/""#));
+    assert_eq!(count(&db, "SELECT count(*) FROM post_revisions").await, 1);
+
+    let dup = send(&app, form("/admin/posts", &cookie, post)).await;
+    assert!(dup.status == 422 && dup.body.contains("같은 slug"));
+    let bad = send(&app, form("/admin/posts", &cookie, "title=x&slug=a%2Fb")).await;
+    assert_eq!(bad.status, 422);
+
+    let draft = "title=Hello&slug=hello&published_at=&body_md=changed";
+    assert_eq!(
+        send(&app, form("/admin/posts/1", &cookie, draft))
+            .await
+            .status,
+        303
+    );
+    assert_eq!(
+        send(&app, get_req("/blog/2026/hello/", "")).await.status,
+        404
+    );
+    assert_eq!(count(&db, "SELECT count(*) FROM post_revisions").await, 2);
+    let res = send(&app, get_req("/admin/posts/1?saved=1", &cookie)).await;
+    assert!(res.body.contains("저장했습니다") && res.body.contains(">changed</textarea>"));
+
+    let res = send(&app, multipart("/admin/upload", &cookie, &[("file", PNG)])).await;
+    assert_eq!(res.status, 200);
+    let uploaded: serde_json::Value = serde_json::from_str(&res.body).unwrap();
+    let path = uploaded["url"].as_str().unwrap();
+    assert!(path.starts_with("/media/uploads/") && path.ends_with(".png"));
+    assert!(media.join(path.trim_start_matches("/media/")).exists());
+    assert_eq!(send(&app, get_req(path, "")).await.status, 200);
+    let svg = send(
+        &app,
+        multipart(
+            "/admin/upload",
+            &cookie,
+            &[("file", b"<svg onload=alert(1)>")],
+        ),
+    )
+    .await;
+    assert_eq!(svg.status, 400);
+
+    let res = send(
+        &app,
+        multipart(
+            "/admin/projects",
+            &cookie,
+            &[
+                ("title", b"Proj <x>"),
+                ("slug", b"proj"),
+                ("url", b"https://example.com"),
+                ("sort_order", b"0"),
+                ("description", b"plain *text*"),
+                ("thumbnail", PNG),
+            ],
+        ),
+    )
+    .await;
+    assert_eq!(
+        (res.status, res.location.as_str()),
+        (303, "/admin/projects/1?saved=1")
+    );
+    let main = send(&app, get_req("/", "")).await.body;
+    assert!(
+        main.contains("Proj &#60;x&#62;")
+            && main.contains("plain *text*")
+            && main.contains(r#"<img src="/media/projects/"#)
+    );
+    let js = send(
+        &app,
+        multipart(
+            "/admin/projects/1",
+            &cookie,
+            &[
+                ("title", b"P"),
+                ("slug", b"proj"),
+                ("url", b"javascript:alert(1)"),
+                ("sort_order", b"0"),
+            ],
+        ),
+    )
+    .await;
+    assert_eq!(js.status, 422);
+    let removed = send(
+        &app,
+        multipart(
+            "/admin/projects/1",
+            &cookie,
+            &[
+                ("title", b"P"),
+                ("slug", b"proj"),
+                ("url", b""),
+                ("sort_order", b"1"),
+                ("remove_thumbnail", b"on"),
+            ],
+        ),
+    )
+    .await;
+    assert_eq!(removed.status, 303);
+    assert!(!send(&app, get_req("/", ""))
+        .await
+        .body
+        .contains("/media/projects/"));
+
+    assert_eq!(
+        send(&app, form("/admin/posts/1/delete", &cookie, ""))
+            .await
+            .status,
+        303
+    );
+    assert_eq!(count(&db, "SELECT count(*) FROM posts").await, 0);
+    assert_eq!(count(&db, "SELECT count(*) FROM post_revisions").await, 0);
+
+    let res = send(&app, form("/admin/logout", &cookie, "")).await;
+    assert!(res.status == 303 && res.cookie.contains("Max-Age=0"));
+    assert_eq!(send(&app, get_req("/admin", &cookie)).await.status, 404);
+    assert_eq!(count(&db, "SELECT count(*) FROM sessions").await, 0);
+
+    let dev = blog::app(
+        db.clone(),
+        blog::Config {
+            media,
+            assets: std::env::temp_dir(),
+            access: None,
+            dev_login: Some("dev@example.com".into()),
+        },
+    );
+    assert_eq!(send(&dev, get_req("/login", "")).await.location, "/admin");
+}
