@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod auth;
 pub mod entity;
+pub mod migration;
 pub mod pages;
 pub mod render;
 
@@ -99,6 +100,7 @@ fn router(db: DatabaseConnection, config: Config) -> Router {
         .route("/sitemap.xml", get(pages::sitemap))
         .route("/robots.txt", get(pages::robots))
         .route("/static/site.css", get(pages::css))
+        .route("/static/admin.css", get(pages::admin_css))
         .route("/static/photo.jpg", get(pages::photo))
         .route("/highlight.css", get(pages::highlight_css))
         .route("/health", get(health))

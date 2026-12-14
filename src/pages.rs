@@ -334,6 +334,13 @@ pub async fn robots() -> impl IntoResponse {
     )
 }
 
+pub async fn admin_css() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+        include_str!("../static/admin.css"),
+    )
+}
+
 pub async fn css() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/css; charset=utf-8")],

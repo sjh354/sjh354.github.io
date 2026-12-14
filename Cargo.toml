@@ -3,9 +3,6 @@ name = "blog"
 version = "0.1.0"
 edition = "2021"
 
-[workspace]
-members = ["migration"]
-
 [dependencies]
 anyhow = "1"
 askama = "0.16"
@@ -29,7 +26,6 @@ tower = "0.5"
 tower-http = { version = "0.6", features = ["fs", "normalize-path", "set-header", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-migration = { path = "migration" }
 
 [dev-dependencies]
 base64 = "0.22"

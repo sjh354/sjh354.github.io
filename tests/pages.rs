@@ -29,7 +29,7 @@ async fn public_pages() {
     let url =
         std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL for a disposable database");
     let db = Database::connect(url).await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
+    blog::migration::Migrator::up(&db, None).await.unwrap();
     db.execute_unprepared(
         "TRUNCATE posts, projects RESTART IDENTITY CASCADE;
          INSERT INTO posts (slug, title, description, category, tags, body_md, published_at) VALUES

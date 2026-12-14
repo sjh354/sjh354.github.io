@@ -34,7 +34,7 @@ async fn main() -> Result<()> {
         .await
         .context("database connection failed")?;
     match args.command {
-        Command::Migrate => migration::Migrator::up(&db, None).await?,
+        Command::Migrate => blog::migration::Migrator::up(&db, None).await?,
         Command::Serve => {
             let addr: SocketAddr = std::env::var("BIND_ADDR")
                 .unwrap_or_else(|_| "127.0.0.1:8080".into())

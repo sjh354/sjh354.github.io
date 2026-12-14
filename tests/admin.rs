@@ -155,7 +155,7 @@ async fn admin_flow() {
     let url =
         std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL for a disposable database");
     let db = Database::connect(url).await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
+    blog::migration::Migrator::up(&db, None).await.unwrap();
     db.execute_unprepared("TRUNCATE posts, projects, sessions RESTART IDENTITY CASCADE;")
         .await
         .unwrap();
