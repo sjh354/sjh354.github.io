@@ -7,7 +7,7 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     Form, Json,
 };
-use chrono::{DateTime, Datelike, FixedOffset, NaiveDateTime, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDateTime, Utc};
 use sea_orm::{
     sea_query::Expr, ActiveModelTrait, ColumnTrait, EntityTrait, NotSet, QueryFilter, QueryOrder,
     Set, TransactionTrait,
@@ -37,11 +37,20 @@ fn page(t: impl Template, status: StatusCode) -> Result<Response> {
         .into_response())
 }
 
-async fn new_slug(state: &AppState) -> Result<String> {
-    loop {
-        let mut bytes = [0u8; 4];
-        getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("random: {e}"))?;
-        let candidate = hex::encode(bytes);
+async fn new_slug(state: &AppState, date: DateTime<FixedOffset>, title: &str) -> Result<String> {
+    let base = format!(
+        "{}-{}",
+        date.with_timezone(&kst()).format("%Y-%m-%d"),
+        slugify(title)
+    )
+    .trim_end_matches('-')
+    .to_string();
+    for n in 1.. {
+        let candidate = if n == 1 {
+            base.clone()
+        } else {
+            format!("{base}-{n}")
+        };
         let taken = posts::Entity::find()
             .filter(posts::Column::Slug.eq(candidate.clone()))
             .one(&state.db)
@@ -50,6 +59,7 @@ async fn new_slug(state: &AppState) -> Result<String> {
             return Ok(candidate);
         }
     }
+    unreachable!()
 }
 
 pub struct PostRow {
@@ -146,7 +156,7 @@ pub struct Saved {
 
 fn public_url(p: &posts::Model) -> Option<String> {
     let at = p.published_at.as_ref()?;
-    (*at <= Utc::now()).then(|| format!("/blog/{}/{}/", at.with_timezone(&kst()).year(), p.slug))
+    (*at <= Utc::now()).then(|| format!("/blog/{}/", p.slug))
 }
 
 pub async fn new_post(_admin: Admin) -> Result<Response> {
@@ -262,7 +272,7 @@ pub async fn create_post(
     let now = Utc::now();
     let p = posts::ActiveModel {
         id: NotSet,
-        slug: Set(new_slug(&state).await?),
+        slug: Set(new_slug(&state, clean.published_at.unwrap_or(now.into()), &f.title).await?),
         title: Set(f.title.clone()),
         description: Set(f.description.clone()),
         category: Set(f.category.clone()),

@@ -2,7 +2,7 @@ use askama::Template;
 use axum::{
     extract::{Path, State},
     http::{header, StatusCode},
-    response::{Html, IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Response},
 };
 use chrono::{DateTime, Datelike, FixedOffset, Utc};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
@@ -51,7 +51,7 @@ impl PostLink {
     fn new(p: &posts::Model) -> Self {
         let at = kst(p.published_at.as_ref().unwrap());
         Self {
-            url: format!("/blog/{}/{}/", at.year(), p.slug),
+            url: format!("/blog/{}/", p.slug),
             title: p.title.clone(),
             date: at.format("%Y-%m-%d").to_string(),
             year: at.year(),
@@ -167,10 +167,22 @@ struct Post {
     math: bool,
 }
 
-pub async fn post(
+pub async fn year_or_post(
     State(state): State<AppState>,
-    Path((year, slug)): Path<(String, String)>,
+    Path(key): Path<String>,
 ) -> Result<Response> {
+    match key.parse::<i32>() {
+        Ok(year) if key.len() == 4 => {
+            list(&state, format!("Writing in {year}"), move |p| {
+                PostLink::new(p).year == year
+            })
+            .await
+        }
+        _ => post(&state, key).await,
+    }
+}
+
+async fn post(state: &AppState, slug: String) -> Result<Response> {
     let found = posts::Entity::find()
         .filter(posts::Column::Slug.eq(slug))
         .filter(posts::Column::PublishedAt.lte(Utc::now()))
@@ -180,9 +192,6 @@ pub async fn post(
         return Ok(not_found().await.into_response());
     };
     let link = PostLink::new(&p);
-    if link.year.to_string() != year {
-        return Ok(Redirect::permanent(&link.url).into_response());
-    }
     let body = markdown(&p.body_md);
     page(Post {
         title: p.title,
@@ -225,16 +234,6 @@ async fn list(
 
 pub async fn blog(State(state): State<AppState>) -> Result<Response> {
     list(&state, "Writing".into(), |_| true).await
-}
-
-pub async fn year(State(state): State<AppState>, Path(year): Path<String>) -> Result<Response> {
-    let Ok(year) = year.parse::<i32>() else {
-        return Ok(not_found().await.into_response());
-    };
-    list(&state, format!("Writing in {year}"), move |p| {
-        PostLink::new(p).year == year
-    })
-    .await
 }
 
 pub async fn tag(State(state): State<AppState>, Path(tag): Path<String>) -> Result<Response> {

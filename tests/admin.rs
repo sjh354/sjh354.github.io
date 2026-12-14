@@ -265,8 +265,8 @@ async fn admin_flow() {
         (303, "/admin/posts/1?saved=1")
     );
     let slug = slug_of(&db, 1).await;
-    assert!(slug.len() == 8 && slug.chars().all(|c| c.is_ascii_hexdigit()));
-    let url = format!("/blog/2026/{slug}/");
+    assert_eq!(slug, "2026-01-02-hello-world");
+    let url = format!("/blog/{slug}/");
     let res = send(&app, get_req(&url, "")).await;
     assert!(
         res.status == 200
@@ -278,10 +278,23 @@ async fn admin_flow() {
 
     let untitled = send(&app, form("/admin/posts", &cookie, "title=+&body_md=x")).await;
     assert!(untitled.status == 422 && untitled.body.contains("제목을 입력하세요"));
-    let second = send(&app, form("/admin/posts", &cookie, "title=Second")).await;
-    assert_eq!(second.location, "/admin/posts/2?saved=1");
-    assert_ne!(slug_of(&db, 2).await, slug);
+    let same = send(&app, form("/admin/posts", &cookie, post)).await;
+    assert_eq!(same.location, "/admin/posts/2?saved=1");
+    assert_eq!(slug_of(&db, 2).await, "2026-01-02-hello-world-2");
+    let korean = "title=%EB%85%BC%EB%AC%B8+%EB%A6%AC%EB%B7%B0%3F&published_at=2026-03-04T10%3A00";
+    send(&app, form("/admin/posts", &cookie, korean)).await;
+    assert_eq!(slug_of(&db, 3).await, "2026-03-04-논문-리뷰");
+    let res = send(
+        &app,
+        get_req(
+            "/blog/2026-03-04-%EB%85%BC%EB%AC%B8-%EB%A6%AC%EB%B7%B0/",
+            "",
+        ),
+    )
+    .await;
+    assert_eq!(res.status, 200);
     send(&app, form("/admin/posts/2/delete", &cookie, "")).await;
+    send(&app, form("/admin/posts/3/delete", &cookie, "")).await;
 
     let draft = "title=Hello&slug=changed&published_at=&body_md=changed";
     assert_eq!(

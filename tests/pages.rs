@@ -62,26 +62,25 @@ async fn public_pages() {
 
     let (status, _, html) = get(&app, "/").await;
     assert_eq!(status, 200);
-    assert!(html.contains(r#"<a href="/blog/2026/paper-1/">Paper &#60;One&#62;</a>"#));
-    assert!(html.contains(r#"<a href="/blog/2025/note/">A note</a>"#));
+    assert!(html.contains(r#"<a href="/blog/paper-1/">Paper &#60;One&#62;</a>"#));
+    assert!(html.contains(r#"<a href="/blog/note/">A note</a>"#));
     assert!(html.contains("desc &#60;b&#62;A&#60;/b&#62;"));
     assert!(html.contains("<b>Fig. 2.</b> Proj A"));
     assert!(!html.contains("Draft") && !html.contains("Later"));
 
-    let (status, _, html) = get(&app, "/blog/2026/paper-1/").await;
+    let (status, _, html) = get(&app, "/blog/paper-1/").await;
     assert_eq!(status, 200);
     assert!(html.contains(r#"data-math-style="inline""#));
     assert!(html.contains("/assets/math.js"));
     assert!(html.contains(r#"<span class="source rust">"#));
     assert!(html.contains(r#"href="/blog/tag/kv-cache/""#));
 
-    let (_, _, html) = get(&app, "/blog/2025/note").await;
+    let (_, _, html) = get(&app, "/blog/note").await;
     assert!(html.contains("<s>html</s>") && !html.contains("math.js"));
 
-    let (status, location, _) = get(&app, "/blog/2024/note/").await;
-    assert_eq!((status, location.as_str()), (308, "/blog/2025/note/"));
-    assert_eq!(get(&app, "/blog/2026/draft/").await.0, 404);
-    assert_eq!(get(&app, "/blog/2026/later/").await.0, 404);
+    assert_eq!(get(&app, "/blog/2025/note/").await.0, 404);
+    assert_eq!(get(&app, "/blog/draft/").await.0, 404);
+    assert_eq!(get(&app, "/blog/later/").await.0, 404);
     assert_eq!(get(&app, "/nope").await.0, 404);
 
     let (status, _, html) = get(&app, "/blog/tag/kv-cache/").await;
@@ -102,7 +101,7 @@ async fn public_pages() {
     let (_, _, xml) = get(&app, "/feed.xml").await;
     assert!(xml.contains("<title>Paper &lt;One&gt;</title>") && !xml.contains("Draft"));
     let (_, _, xml) = get(&app, "/sitemap.xml").await;
-    assert!(xml.contains("/blog/2025/note/</loc>") && !xml.contains("later"));
+    assert!(xml.contains("/blog/note/</loc>") && !xml.contains("later"));
     let (status, _, robots) = get(&app, "/robots.txt").await;
     assert!(status == 200 && robots.contains("Sitemap: https://sjh354.xyz/sitemap.xml"));
 }
