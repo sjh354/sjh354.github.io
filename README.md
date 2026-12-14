@@ -49,6 +49,28 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 - 압축 파일은 200MB, 푼 크기는 1GB, 파일 수는 20,000개까지 받습니다. 파일·폴더가 아닌 항목이나 폴더 밖을 가리키는 경로가 있으면 거절합니다.
 - 공개 저장소의 Release만 받을 수 있습니다. 서버에서 `api.github.com`과 `github.com`으로 나가는 연결이 필요합니다.
 
+## CI와 배포
+
+다른 개인 서비스(ggultarae·kronota)와 같은 구조입니다. PR과 main push마다 GitHub Actions의 `CI`(`.github/workflows/ci.yml`)가 검사합니다. 이 PC에서 같은 소스의 서명된 검사 기록을 게시해 두었으면 그 결과를 쓰고, 없으면 GitHub runner에서 같은 Docker 검사와 운영 이미지 빌드를 실행합니다. 서버 반영은 `sjh354/infra`가 맡습니다.
+
+```bash
+./scripts/ci.sh init-key        # PC마다 최초 1회. 공개 키를 .github/ci-keys.json에 등록하고 커밋합니다
+./scripts/ci.sh run --publish   # 선택. 커밋된 HEAD를 이 PC에서 검사하고 이미지·검사 기록을 GHCR에 게시합니다
+```
+
+`run`은 HEAD를 `build/local-ci/` 아래에 스냅샷으로 풀고, `docker compose`(프로젝트 `blog-ci`, `scripts/ci/compose.yml` 덧씌움)로 아래를 순서대로 실행합니다. 개발용 DB·포트·볼륨과 겹치지 않습니다.
+
+1. `rust`: `cargo fmt --check`, `clippy -D warnings`, `cargo test`(임시 DB `blog_test`), `cargo build`
+2. `app`: 운영 이미지(`ghcr.io/sjh354/blog:source-<소스 digest>`) 빌드 → 빈 DB에 `blog migrate` → 헬스체크 → 공개 페이지·`/assets` 번들이 200, `/admin`·`/login`이 404인지 확인. 운영과 같이 읽기 전용 루트 파일 시스템과 `cap_drop: ALL`로 실행합니다.
+
+`--publish`를 붙이면 이미지를 push하고 검사 결과를 이 PC의 키(`~/.config/blog/local-ci/key.pem`)로 서명해 `ci-source-<digest>` 태그로 게시합니다.
+
+GitHub에서는 같은 `local_ci.py`를 단계별로 실행합니다. `Test` 작업이 1단계(`--phase test`)를, `Build` 작업이 2단계(`--phase build`)를 실행하고, `verify` 작업이 두 결과를 확인합니다. main push에서는 검사한 이미지를 `github-<실행 ID>-<시도>` 태그로 push하고 검사 기록을 실행 산출물 `github-ci`로 남깁니다. 문서만 바뀐 PR은 검사를 건너뜁니다.
+
+운영 배포는 자동으로 하지 않습니다. 저장소 소유자가 main에서 `Deploy`(`.github/workflows/deploy.yml`)를 직접 실행하면, 그 커밋의 main `CI`가 성공했는지 확인하고, 서명된 로컬 기록이나 GitHub CI 기록으로 이미지를 검증해 커밋 SHA 태그를 붙인 뒤, `sjh354/infra`에 `{"service":"blog","sha":…,"request_id":…}` 배포를 요청하고 infra 배포 결과까지 기다립니다. 이 작업은 GitHub 환경 `production`에서 실행됩니다.
+
+운영 이미지는 서버와 `web/dist` 번들(`/usr/share/blog/assets`)을 함께 담고 80번 포트로 제공합니다. 서버는 시작할 때 마이그레이션하지 않고, 배포 때 infra가 DB 소유자 역할로 `blog migrate`를 먼저 실행합니다. 업로드 이미지와 책은 `/data/media`, `/data/books`에 둡니다.
+
 ## 문서만 변경한 경우의 CI
 
 문서 전용 변경은 `.github/ci-docs.json`에 지정한 안내 파일과 문서 디렉터리의
