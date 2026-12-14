@@ -135,6 +135,19 @@ async fn count(db: &DatabaseConnection, sql: &str) -> i64 {
     row.try_get_by_index::<i64>(0).unwrap()
 }
 
+async fn slug_of(db: &DatabaseConnection, id: i64) -> String {
+    let row = db
+        .query_one(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT slug FROM posts WHERE id = $1",
+            [id.into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    row.try_get_by_index::<String>(0).unwrap()
+}
+
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
 
 #[tokio::test]
@@ -239,7 +252,7 @@ async fn admin_flow() {
         200
     );
 
-    let post = "title=Hello+%3Cworld%3E&slug=hello&category=%EA%B0%9C%EB%B0%9C&tags=Rust%2C+Web_Dev&description=d&published_at=2026-01-02T09%3A30&body_md=%23+Hi%0D%0A%0D%0Atext";
+    let post = "title=Hello+%3Cworld%3E&slug=ignored&category=%EA%B0%9C%EB%B0%9C&tags=Rust%2C+Web_Dev&description=d&published_at=2026-01-02T09%3A30&body_md=%23+Hi%0D%0A%0D%0Atext";
     let mut evil = form("/admin/posts", &cookie, post);
     evil.headers_mut()
         .insert("origin", "https://evil.example".parse().unwrap());
@@ -251,7 +264,10 @@ async fn admin_flow() {
         (res.status, res.location.as_str()),
         (303, "/admin/posts/1?saved=1")
     );
-    let res = send(&app, get_req("/blog/2026/hello/", "")).await;
+    let slug = slug_of(&db, 1).await;
+    assert!(slug.len() == 8 && slug.chars().all(|c| c.is_ascii_hexdigit()));
+    let url = format!("/blog/2026/{slug}/");
+    let res = send(&app, get_req(&url, "")).await;
     assert!(
         res.status == 200
             && res.body.contains(r#"<h1 id="hi">Hi"#)
@@ -260,33 +276,22 @@ async fn admin_flow() {
     assert!(res.body.contains(r#"href="/blog/tag/web-dev/""#));
     assert_eq!(count(&db, "SELECT count(*) FROM post_revisions").await, 1);
 
-    let dup = send(&app, form("/admin/posts", &cookie, post)).await;
-    assert!(dup.status == 422 && dup.body.contains("같은 slug"));
-    let bad = send(&app, form("/admin/posts", &cookie, "title=x&slug=a%2Fb")).await;
-    assert_eq!(bad.status, 422);
-    let auto = send(&app, form("/admin/posts", &cookie, "title=Auto&slug=+")).await;
-    assert_eq!(auto.location, "/admin/posts/2?saved=1");
-    assert_eq!(
-        count(
-            &db,
-            "SELECT count(*) FROM posts WHERE id = 2 AND slug ~ '^[0-9a-f]{8}$'"
-        )
-        .await,
-        1
-    );
+    let untitled = send(&app, form("/admin/posts", &cookie, "title=+&body_md=x")).await;
+    assert!(untitled.status == 422 && untitled.body.contains("제목을 입력하세요"));
+    let second = send(&app, form("/admin/posts", &cookie, "title=Second")).await;
+    assert_eq!(second.location, "/admin/posts/2?saved=1");
+    assert_ne!(slug_of(&db, 2).await, slug);
     send(&app, form("/admin/posts/2/delete", &cookie, "")).await;
 
-    let draft = "title=Hello&slug=hello&published_at=&body_md=changed";
+    let draft = "title=Hello&slug=changed&published_at=&body_md=changed";
     assert_eq!(
         send(&app, form("/admin/posts/1", &cookie, draft))
             .await
             .status,
         303
     );
-    assert_eq!(
-        send(&app, get_req("/blog/2026/hello/", "")).await.status,
-        404
-    );
+    assert_eq!(send(&app, get_req(&url, "")).await.status, 404);
+    assert_eq!(slug_of(&db, 1).await, slug);
     assert_eq!(count(&db, "SELECT count(*) FROM post_revisions").await, 2);
     let res = send(&app, get_req("/admin/posts/1?saved=1", &cookie)).await;
     assert!(res.body.contains("저장했습니다") && res.body.contains(">changed</textarea>"));

@@ -38,17 +38,6 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 - 설정값: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS` (`.env.example` 참고)
 - 로컬에서는 디버그 빌드에서만 `DEV_LOGIN_EMAIL`로 검증 없이 로그인할 수 있습니다.
 
-## 기존 Jekyll 글 이전
-
-Jekyll 파일은 이 브랜치에서 지웠으므로, 이전할 때는 Jekyll 마지막 커밋(`bdfbfe0`)을 따로 꺼내서 읽습니다. `scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 글은 같은 slug가 있으면 덮어쓰고, 프로젝트는 `projects` 테이블이 비어 있을 때만 넣습니다.
-
-```bash
-git worktree add /tmp/jekyll-src bdfbfe0
-python3 scripts/import_jekyll.py /tmp/jekyll-src --sql /tmp/import.sql --media media
-docker exec -i blog-dev-db-1 psql -v ON_ERROR_STOP=1 -U blog < /tmp/import.sql
-git worktree remove /tmp/jekyll-src
-```
-
 ## 문서만 변경한 경우의 CI
 
 문서 전용 변경은 `.github/ci-docs.json`에 지정한 안내 파일과 문서 디렉터리의

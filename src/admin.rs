@@ -37,17 +37,19 @@ fn page(t: impl Template, status: StatusCode) -> Result<Response> {
         .into_response())
 }
 
-fn valid_slug(s: &str) -> bool {
-    !s.is_empty()
-        && s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        && !s.starts_with('.')
-}
-
-fn random_slug() -> Result<String> {
-    let mut bytes = [0u8; 4];
-    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("random: {e}"))?;
-    Ok(hex::encode(bytes))
+async fn new_slug(state: &AppState) -> Result<String> {
+    loop {
+        let mut bytes = [0u8; 4];
+        getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("random: {e}"))?;
+        let candidate = hex::encode(bytes);
+        let taken = posts::Entity::find()
+            .filter(posts::Column::Slug.eq(candidate.clone()))
+            .one(&state.db)
+            .await?;
+        if taken.is_none() {
+            return Ok(candidate);
+        }
+    }
 }
 
 pub struct PostRow {
@@ -115,7 +117,6 @@ pub async fn index(State(state): State<AppState>, admin: Admin) -> Result<Respon
 #[derive(Deserialize, Default)]
 pub struct PostForm {
     pub title: String,
-    pub slug: String,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
@@ -181,7 +182,6 @@ pub async fn edit_post(
                     .unwrap_or_default(),
                 tags: p.tags.join(", "),
                 title: p.title,
-                slug: p.slug,
                 description: p.description,
                 category: p.category,
                 body_md: p.body_md,
@@ -198,46 +198,17 @@ struct CleanPost {
     published_at: Option<DateTime<FixedOffset>>,
 }
 
-async fn check_post(
-    state: &AppState,
-    id: Option<i64>,
-    f: &mut PostForm,
-) -> Result<std::result::Result<CleanPost, String>> {
+fn check_post(f: &mut PostForm) -> std::result::Result<CleanPost, String> {
     f.title = f.title.trim().to_string();
-    f.slug = f.slug.trim().to_string();
     f.category = f.category.trim().to_string();
     if f.title.is_empty() {
-        return Ok(Err("제목을 입력하세요.".into()));
-    }
-    if f.slug.is_empty() {
-        f.slug = loop {
-            let candidate = random_slug()?;
-            let taken = posts::Entity::find()
-                .filter(posts::Column::Slug.eq(candidate.clone()))
-                .one(&state.db)
-                .await?;
-            if taken.is_none() {
-                break candidate;
-            }
-        };
-    }
-    if !valid_slug(&f.slug) {
-        return Ok(Err(
-            "slug에는 영문자, 숫자, -, _, . 만 쓸 수 있습니다.".into()
-        ));
-    }
-    let mut dup = posts::Entity::find().filter(posts::Column::Slug.eq(f.slug.clone()));
-    if let Some(id) = id {
-        dup = dup.filter(posts::Column::Id.ne(id));
-    }
-    if dup.one(&state.db).await?.is_some() {
-        return Ok(Err("같은 slug의 글이 이미 있습니다.".into()));
+        return Err("제목을 입력하세요.".into());
     }
     let published_at = match f.published_at.trim() {
         "" => None,
         s => match NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M") {
             Ok(t) => t.and_local_timezone(kst()).single(),
-            Err(_) => return Ok(Err("공개 시각 형식이 올바르지 않습니다.".into())),
+            Err(_) => return Err("공개 시각 형식이 올바르지 않습니다.".into()),
         },
     };
     let mut tags: Vec<String> = Vec::new();
@@ -252,7 +223,7 @@ async fn check_post(
         }
     }
     f.body_md = f.body_md.replace("\r\n", "\n");
-    Ok(Ok(CleanPost { tags, published_at }))
+    Ok(CleanPost { tags, published_at })
 }
 
 async fn save_revision(state: &AppState, post_id: i64, f: &PostForm) -> Result<()> {
@@ -273,7 +244,7 @@ pub async fn create_post(
     _admin: Admin,
     Form(mut f): Form<PostForm>,
 ) -> Result<Response> {
-    let clean = match check_post(&state, None, &mut f).await? {
+    let clean = match check_post(&mut f) {
         Ok(c) => c,
         Err(error) => {
             return page(
@@ -291,7 +262,7 @@ pub async fn create_post(
     let now = Utc::now();
     let p = posts::ActiveModel {
         id: NotSet,
-        slug: Set(f.slug.clone()),
+        slug: Set(new_slug(&state).await?),
         title: Set(f.title.clone()),
         description: Set(f.description.clone()),
         category: Set(f.category.clone()),
@@ -316,7 +287,7 @@ pub async fn update_post(
     let Some(p) = posts::Entity::find_by_id(id).one(&state.db).await? else {
         return Ok(not_found().await.into_response());
     };
-    let clean = match check_post(&state, Some(id), &mut f).await? {
+    let clean = match check_post(&mut f) {
         Ok(c) => c,
         Err(error) => {
             return page(
@@ -333,7 +304,6 @@ pub async fn update_post(
     };
     let changed = p.title != f.title || p.body_md != f.body_md;
     let mut m: posts::ActiveModel = p.into();
-    m.slug = Set(f.slug.clone());
     m.title = Set(f.title.clone());
     m.description = Set(f.description.clone());
     m.category = Set(f.category.clone());
@@ -673,9 +643,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slugs_and_images() {
-        assert!(valid_slug("paper-2503.01840") && valid_slug("Ticketting_js_sniffet"));
-        assert!(!valid_slug("") && !valid_slug("a/b") && !valid_slug("..") && !valid_slug("한글"));
+    fn detects_image_types() {
         assert_eq!(image_ext(b"\x89PNG\r\n\x1a\nxxxx"), Some("png"));
         assert_eq!(image_ext(b"RIFF\0\0\0\0WEBPVP8 "), Some("webp"));
         assert_eq!(image_ext(b"<svg xmlns="), None);
