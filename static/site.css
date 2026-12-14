@@ -25,8 +25,9 @@ h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:600;margin:0 0 18
 section{margin-top:clamp(36px,5vw,56px)}
 h2{font-size:15px;font-weight:700;text-align:center;margin:0 0 18px;letter-spacing:.06em}
 h3{font-size:17px;font-style:italic;font-weight:400;margin:0 0 8px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start}
-.cols>div+div{border-left:1px solid var(--hair);padding-left:40px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.cols>div:first-child{padding-right:40px}
+.cols>div+div{box-shadow:inset 1px 0 var(--hair);padding-left:40px}
 .cols p{margin:0 0 12px;text-align:justify;hyphens:auto}
 .cols p:last-child{margin-bottom:0}
 .links p,.cols .links p{text-align:left}
@@ -67,7 +68,8 @@ article li{margin:.2em 0}
 article .katex-display{overflow-x:auto;overflow-y:hidden}
 @media(max-width:760px){
  .cols{grid-template-columns:minmax(0,1fr)}
- .cols>div+div{border-left:0;padding-left:0;border-top:1px solid var(--hair);padding-top:18px;margin-top:18px}
+ .cols>div:first-child{padding-right:0}
+ .cols>div+div{box-shadow:none;padding-left:0;border-top:1px solid var(--hair);padding-top:18px;margin-top:18px}
  .abs{text-align:left}
 }
 article img{max-height:80vh;width:auto}
