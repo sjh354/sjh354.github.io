@@ -5,14 +5,14 @@
 {% if saved %}<p class="note">저장했습니다.</p>{% endif %}
 {% if let Some(e) = error %}<p class="note err">{{ e }}</p>{% endif %}
 <form class="edit" method="post" enctype="multipart/form-data" action="{% if let Some(id) = id %}/admin/projects/{{ id }}{% else %}/admin/projects{% endif %}">
- <label>제목<input type="text" name="title" value="{{ form.title }}" required></label>
+ <label>Title<input type="text" name="title" value="{{ form.title }}" required></label>
  <div class="grid">
-  <label>링크<input type="text" name="url" value="{{ form.url }}"></label>
-  <label>레포 주소<input type="url" name="repo_url" value="{{ form.repo_url }}"></label>
+  <label>Link<input type="text" name="url" value="{{ form.url }}"></label>
+  <label>Repo<input type="url" name="repo_url" value="{{ form.repo_url }}"></label>
  </div>
- <label>설명<textarea name="description">{{ form.description }}</textarea></label>
- <label>썸네일<input type="file" name="thumbnail" accept="image/png,image/jpeg,image/gif,image/webp"></label>
- {% if let Some(t) = form.thumbnail %}<div class="thumb"><img src="{{ t }}" alt=""><label><span><input type="checkbox" name="remove_thumbnail"> 썸네일 지우기</span></label></div>{% endif %}
+ <label>Description<textarea name="description">{{ form.description }}</textarea></label>
+ <label>Thumbnail<input type="file" name="thumbnail" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+ {% if let Some(t) = form.thumbnail %}<div class="thumb"><img src="{{ t }}" alt=""><label><span><input type="checkbox" name="remove_thumbnail"> Remove thumbnail</span></label></div>{% endif %}
  <div class="actions"><button class="btn">저장</button><a class="btn ghost" href="/admin">목록</a></div>
 </form>
 {% if let Some(id) = id %}

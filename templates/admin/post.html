@@ -6,12 +6,12 @@
 {% if saved %}<p class="note">저장했습니다.</p>{% endif %}
 {% if let Some(e) = error %}<p class="note err">{{ e }}</p>{% endif %}
 <form class="edit" method="post" action="{% if let Some(id) = id %}/admin/posts/{{ id }}{% else %}/admin/posts{% endif %}">
- <label>제목<input type="text" name="title" value="{{ form.title }}" required></label>
+ <label>Title<input type="text" name="title" value="{{ form.title }}" required></label>
  <div class="grid">
   <label>Category<input type="text" name="category" value="{{ form.category }}" list="categories"></label>
   <label>Publish<input type="datetime-local" name="published_at" value="{{ form.published_at }}"></label>
  </div>
- <label>태그<input type="text" name="tags" value="{{ form.tags }}"></label>
+ <label>Tags<input type="text" name="tags" value="{{ form.tags }}"></label>
  <label>meta<input type="text" name="description" value="{{ form.description }}"></label>
  <textarea id="body" name="body_md">{{ form.body_md }}</textarea>
  <div id="editor"></div>
