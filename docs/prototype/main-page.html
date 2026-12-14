@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Paper-style homepage draft</title>
+<meta name="claude:search" content="A draft of a personal homepage laid out like the first page of an academic paper. A full-width title and abstract sit on top, and each section below (introduction, projects, writing) is a short two-column block with a photo, project subsections with thumbnails and paragraphs of linked post titles. It looks like a LaTeX conference paper on white, with serif type, and drops to one column on phones.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e4e6ea);--mute:light-dark(#5b6170,#9aa1ad);--rule:light-dark(#10131a,#c9ccd2);--hair:light-dark(#d5d8de,#2b3039);--link:light-dark(#0b4f8a,#7fb6ea);--mark:light-dark(#c1121f,#ff6b6b);--tint:light-dark(#f4f5f7,#171b22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:17px/1.6 "STIX Two Text","Noto Serif KR",Georgia,serif;overflow-x:clip}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+img{max-width:100%;height:auto;display:block}
+.page{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px) 64px}
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--hair);font-size:15px}
+nav b{font-weight:600}
+nav div{display:flex;flex-wrap:wrap;gap:4px 18px}
+nav a{color:var(--ink);padding:8px 0}
+.stamp{position:fixed;left:18px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;color:var(--mute);font-size:14px;letter-spacing:.02em;display:none}
+@media(min-width:1220px){.stamp{display:block}}
+header{text-align:center;padding:clamp(36px,6vw,72px) 0 28px}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:600;margin:0 0 18px}
+.who{margin:0;font-size:17px}
+.who span{display:block;color:var(--mute);font-size:15px;margin-top:4px}
+.abs{max-width:820px;margin:0 auto;padding:22px 0 26px;border-top:2px solid var(--rule);border-bottom:1px solid var(--rule);text-align:justify;hyphens:auto}
+.abs p{margin:0}
+.abs b{font-weight:700}
+.abs .kw{margin-top:12px;font-size:15px}
+section{margin-top:clamp(36px,5vw,56px)}
+h2{font-size:15px;font-weight:700;text-align:center;margin:0 0 18px;letter-spacing:.06em}
+h3{font-size:17px;font-style:italic;font-weight:400;margin:0 0 8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start}
+.cols>div+div{border-left:1px solid var(--hair);padding-left:40px}
+.cols p{margin:0 0 12px;text-align:justify;hyphens:auto}
+.cols p:last-child{margin-bottom:0}
+#writing p{text-align:left}
+.proj{margin-bottom:22px}
+.proj:last-child{margin-bottom:0}
+figure.thumb{margin:0 0 12px}
+.ph{aspect-ratio:16/9;display:grid;place-items:center;background:var(--tint);border:1px solid var(--hair);color:var(--mute);font-size:14px;text-align:center;padding:8px}
+figure{margin:0}
+figure.photo{width:180px;margin:0 auto}
+figure img{border:1px solid var(--hair)}
+figcaption{font-size:15px;color:var(--mute);line-height:1.45;text-align:center;margin-top:8px}
+figcaption b,.cap b{color:var(--ink);font-weight:600}
+.cap{font-size:15px;color:var(--mute);text-align:center;margin:8px 0 0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 8px;vertical-align:top}
+thead th{border-top:2px solid var(--rule);border-bottom:1px solid var(--rule);font-weight:600}
+tbody tr:last-child td{border-bottom:2px solid var(--rule)}
+td.tag{color:var(--mute);white-space:nowrap}
+.soon{color:var(--mute)}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;font-size:15px;color:var(--mute)}
+@media(max-width:760px){
+ .cols{grid-template-columns:minmax(0,1fr)}
+ .cols>div+div{border-left:0;padding-left:0;border-top:1px solid var(--hair);padding-top:18px;margin-top:18px}
+ .abs{text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="stamp">sjh354.xyz &nbsp;·&nbsp; [cs.AI] &nbsp;·&nbsp; 14 Dec 2026</div>
+<div class="page">
+<nav>
+ <b>sjh354.xyz</b>
+ <div><a href="#intro">About</a><a href="#projects">Projects</a><a href="#writing">Writing</a><a href="https://github.com/sjh354">GitHub</a></div>
+</nav>
+
+<header>
+ <h1>Jaehun Song</h1>
+ <p class="who">Undergraduate, Computer Science<span>Korea &nbsp;·&nbsp; sjh030504@gmail.com &nbsp;·&nbsp; github.com/sjh354</span></p>
+</header>
+
+<div class="abs">
+ <p><b>Abstract.</b> I am a college student majoring in CS in Korea, mainly interested in artificial intelligence. I focus on developing practical skills and understanding core concepts through hands-on programming, data analysis and exploring AI algorithms to solve real-world problems. I enjoy combining theoretical study with projects to deepen my knowledge and experience.</p>
+ <p class="kw"><b><i>Index terms</i></b>: machine learning, LLM inference, retrieval, web development, time series forecasting</p>
+</div>
+
+<section id="intro">
+ <h2>1&nbsp; INTRODUCTION</h2>
+ <div class="cols">
+  <div>
+   <p>Currently an undergraduate student with a strong interest in artificial intelligence and machine learning, I read papers on efficient inference and retrieval and write short reviews of them.</p>
+   <p>Outside of academics, my hobbies include tech tutorials, weight lifting, hardware tinkering, and stock market analysis, where I'm trying to outsmart the market through time series forecasting.</p>
+  </div>
+  <div>
+   <figure class="photo">
+    <img src="photo.jpg" alt="Portrait of Jaehun Song" width="354" height="472">
+    <figcaption><b>Fig. 1.</b> The author. Que será, será.</figcaption>
+   </figure>
+  </div>
+ </div>
+</section>
+
+<section id="projects">
+ <h2>2&nbsp; PROJECTS</h2>
+ <div class="cols">
+  <div>
+   <div class="proj">
+    <h3>2.1&nbsp; <a href="https://own.sjh354.xyz/apps/prompt-archive/">Prompt Archive</a></h3>
+    <figure class="thumb"><div class="ph">thumbnail</div><figcaption><b>Fig. 2.</b> Prompt Archive</figcaption></figure>
+    <p>복붙용 프롬프트 저장소.</p>
+   </div>
+   <div class="proj">
+    <h3>2.2&nbsp; <a href="https://own.sjh354.xyz/apps/svg_drawer/">온라인 그림판</a></h3>
+    <p>온라인 그림판. 그런데 SVG를 곁들인.</p>
+   </div>
+  </div>
+  <div>
+   <div class="proj">
+    <h3>2.3&nbsp; <a href="https://own.sjh354.xyz/apps/door-lock/">Door Lock</a></h3>
+    <figure class="thumb"><div class="ph">thumbnail</div><figcaption><b>Fig. 3.</b> Door Lock</figcaption></figure>
+    <p>얼굴로 여는 도어락.</p>
+   </div>
+   <div class="proj">
+    <h3>2.4&nbsp; <a href="https://own.sjh354.xyz/apps/missile-sim/">서울집값 미사일 시뮬레이터</a></h3>
+    <p>서울집값 너무 비싸.</p>
+   </div>
+   <div class="proj">
+    <h3>2.5&nbsp; minesweeper</h3>
+    <p>back to the future. 준비 중.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="writing">
+ <h2>3&nbsp; WRITING</h2>
+ <div class="cols">
+  <div>
+   <h3>3.1&nbsp; Paper reviews</h3>
+   <p><a href="https://sjh354.xyz/blog/2026/paper-2205.14135/">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> · <a href="https://sjh354.xyz/blog/2026/paper-2401.18059/">RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval</a> · <a href="https://sjh354.xyz/blog/2026/paper-/">DFlash: Block Diffusion for Flash Speculative Decoding</a> · <a href="https://sjh354.xyz/blog/2026/paper-2603.21687/">Mirage: The Illusion of Visual Understanding</a> · <a href="https://sjh354.xyz/blog/2026/paper-2503.01840/">EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test</a></p>
+  </div>
+  <div>
+   <h3>3.2&nbsp; Notes</h3>
+   <p><a href="https://sjh354.xyz/blog/2025/Ticketting_js_sniffet/">티케팅 환경에서 서버시간에 딱 맞게 새로고침하는 방법</a> · <a href="https://sjh354.xyz/blog/2025/blogdomain/">블로그 도메인 바꾸기</a> · <a href="https://sjh354.xyz/blog/2025/macbook_env_setting/">맥북 환경 설정</a> · <a href="https://sjh354.xyz/blog/2025/diary/">2025.11.06 일기</a> · <a href="https://sjh354.xyz/blog/2024/init2/">AI 개념정리</a></p>
+  </div>
+ </div>
+</section>
+
+
+<footer>
+ <span>© 2026 Jaehun Song</span>
+ <span>sjh030504@gmail.com · <a href="https://github.com/sjh354">GitHub</a> · <a href="https://www.linkedin.com/in/sjh354">LinkedIn</a></span>
+</footer>
+</div>
+</body>
+</html>
