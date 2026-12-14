@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Jaehun Song{% endblock %}
+{% block content %}
+<div class="narrow">
+<header class="post-head">
+ <h1>{{ heading }}</h1>
+</header>
+<section class="links">
+ {% for g in groups %}
+ <div class="group">
+  <h3><a href="/blog/{{ g.year }}/">{{ g.year }}</a></h3>
+  <p>{% for l in g.posts %}{% if !loop.first %} · {% endif %}<a href="{{ l.url }}">{{ l.title }}</a>{% endfor %}</p>
+ </div>
+ {% endfor %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,140 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+  packages: read
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      tested_source: ${{ steps.tests.outputs.tested_source }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Classify documentation-only changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/ci_changes.py --github
+      - name: Check for signed local CI
+        id: local
+        if: steps.changes.outputs.required != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_verify.py --allow-missing
+      - name: Select CI source
+        id: mode
+        env:
+          REQUIRED: ${{ steps.changes.outputs.required }}
+          LOCAL: ${{ steps.local.outputs.local }}
+        run: |
+          if [[ "$REQUIRED" == false ]]; then
+            echo 'mode=docs' >> "$GITHUB_OUTPUT"
+            echo 'Documentation-only PR.'
+          elif [[ "$LOCAL" == true ]]; then
+            echo 'mode=local' >> "$GITHUB_OUTPUT"
+            echo 'Reusing tests from signed local CI.'
+          elif [[ "$LOCAL" == false ]]; then
+            echo 'mode=github' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Could not determine which CI result to use.' >&2
+            exit 1
+          fi
+      - name: Free disk space
+        if: steps.mode.outputs.mode == 'github'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Run Docker tests on GitHub
+        id: tests
+        if: steps.mode.outputs.mode == 'github'
+        run: python3 -u scripts/local_ci.py run --phase test
+
+  build:
+    name: Build
+    if: github.event_name == 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Use the Test result
+        if: needs.test.outputs.mode != 'github'
+        env:
+          MODE: ${{ needs.test.outputs.mode }}
+        run: echo "CI mode is $MODE. No GitHub build is needed."
+      - uses: actions/checkout@v7
+        if: needs.test.outputs.mode == 'github'
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        if: needs.test.outputs.mode == 'github'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build and check images on GitHub
+        if: needs.test.outputs.mode == 'github'
+        env:
+          TESTED_SOURCE: ${{ needs.test.outputs.tested_source }}
+        run: python3 -u scripts/local_ci.py run --phase build --tested-source "$TESTED_SOURCE"
+
+  build_main:
+    name: Build and publish
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Reuse images from signed local CI
+        if: needs.test.outputs.mode == 'local'
+        run: echo 'Reusing published images from signed local CI.'
+      - uses: actions/checkout@v7
+        if: needs.test.outputs.mode == 'github'
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        if: needs.test.outputs.mode == 'github'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build, check and publish images
+        if: needs.test.outputs.mode == 'github'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_SOURCE: ${{ needs.test.outputs.tested_source }}
+        run: python3 -u scripts/local_ci.py run --phase build --tested-source "$TESTED_SOURCE" --github-result "$RUNNER_TEMP/github-ci.json"
+      - name: Save GitHub CI record
+        if: needs.test.outputs.mode == 'github'
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-ci
+          path: ${{ runner.temp }}/github-ci.json
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    if: always()
+    needs: [test, build, build_main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the Test and Build results
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ github.event_name == 'push' && needs.build_main.result || needs.build.result }}
+          MODE: ${{ needs.test.outputs.mode }}
+        run: |
+          if [[ "$TEST_RESULT" != success || "$BUILD_RESULT" != success ||
+                ! "$MODE" =~ ^(docs|local|github)$ ||
+                ( "$GITHUB_EVENT_NAME" == push && "$MODE" == docs ) ]]; then
+            echo "Test: $TEST_RESULT, Build: $BUILD_RESULT, CI mode: $MODE" >&2
+            exit 1
+          fi

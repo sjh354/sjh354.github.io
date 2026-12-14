@@ -1,0 +1,66 @@
+name: Deploy
+on:
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: read
+  packages: write
+jobs:
+  deploy:
+    name: Deploy and verify production
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      DEPLOY_REQUEST_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Require a manual request from the owner on main
+        if: github.ref != 'refs/heads/main' || github.actor != github.repository_owner || github.triggering_actor != github.repository_owner
+        run: |
+          echo 'Run this workflow as the repository owner on main.' >&2
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require successful CI for this main commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(bash scripts/main_ci_run.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Check access to the infra deployment result
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_ACTIONS_READ_TOKEN || secrets.SERVER_DISPATCH_TOKEN }}
+        run: |
+          if ! gh api 'repos/sjh354/infra/actions/workflows/deploy-service.yml/runs?per_page=1' --silent; then
+            echo 'infra Actions 읽기 권한을 확인하세요. 필요하면 production 환경에 INFRA_ACTIONS_READ_TOKEN을 등록하세요.' >&2
+            exit 1
+          fi
+      - name: Verify and promote images from local CI
+        id: local
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_verify.py --allow-missing --promote "$GITHUB_SHA"
+      - name: Verify and promote images from GitHub CI
+        if: steps.local.outputs.local == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ steps.ci.outputs.run }}
+        run: |
+          gh run download "$CI_RUN" --repo "$GITHUB_REPOSITORY" --name github-ci --dir "$RUNNER_TEMP"
+          python3 scripts/ci_verify.py --github-record "$RUNNER_TEMP/github-ci.json" --promote "$GITHUB_SHA"
+      - name: Request existing infra deploy
+        uses: peter-evans/repository-dispatch@v4
+        with:
+          token: ${{ secrets.SERVER_DISPATCH_TOKEN }}
+          repository: sjh354/infra
+          event-type: deploy-request
+          client-payload: '{"service":"blog","sha":"${{ github.sha }}","request_id":"${{ env.DEPLOY_REQUEST_ID }}"}'
+      - name: Wait for the production deployment result
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_ACTIONS_READ_TOKEN || secrets.SERVER_DISPATCH_TOKEN }}
+        run: bash scripts/wait_infra_deploy.sh "$GITHUB_SHA" "$DEPLOY_REQUEST_ID"

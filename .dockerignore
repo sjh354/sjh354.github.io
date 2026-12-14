@@ -1,2 +1,10 @@
-_site/
-.git/
+.git
+target
+build
+web/node_modules
+web/dist
+media
+books
+blog-export
+.env*
+!.env.example

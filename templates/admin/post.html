@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if id.is_some() %}{{ form.title }}{% else %}New post{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/assets/editor.css"><script type="module" src="/assets/editor.js"></script><script type="module" src="/assets/picker.js"></script>{% endblock %}
+{% block content %}
+{% if let Some(url) = public_url %}<p class="view"><a href="{{ url }}">View page</a></p>{% endif %}
+{% if saved %}<p class="note">저장했습니다.</p>{% endif %}
+{% if let Some(e) = error %}<p class="note err">{{ e }}</p>{% endif %}
+<form class="edit" method="post" action="{% if let Some(id) = id %}/admin/posts/{{ id }}{% else %}/admin/posts{% endif %}">
+ <label>Title<input type="text" name="title" value="{{ form.title }}" required></label>
+ <div class="grid">
+  <div class="field">Category<div class="picker" data-single><input type="hidden" name="category" value="{{ form.category }}"><ul class="picker-options" hidden>{% for c in choices.categories %}<li>{{ c }}</li>{% endfor %}</ul></div></div>
+  <label>Publish<input type="datetime-local" name="published_at" value="{{ form.published_at }}"></label>
+ </div>
+ <div class="field">Tags<div class="picker" data-slug><input type="hidden" name="tags" value="{{ form.tags }}"><ul class="picker-options" hidden>{% for t in choices.tags %}<li>{{ t }}</li>{% endfor %}</ul></div></div>
+ <label>meta<input type="text" name="description" value="{{ form.description }}"></label>
+ <textarea id="body" name="body_md">{{ form.body_md }}</textarea>
+ <div id="editor"></div>
+ <div class="actions"><button class="btn">Save</button><a class="btn ghost" href="/admin">Back</a></div>
+</form>
+{% if let Some(id) = id %}
+<form method="post" action="/admin/posts/{{ id }}/delete" onsubmit="return confirm('이 글을 삭제할까요? 되돌릴 수 없습니다.')"><p><button class="btn danger">Delete post</button></p></form>
+{% endif %}
+{% endblock %}

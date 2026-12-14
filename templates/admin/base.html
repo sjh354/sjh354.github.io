@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}Admin{% endblock %} · sjh354.xyz</title>
+<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/admin.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="page">
+<nav>
+ <b><a href="/admin">Admin</a></b>
+ <div><a href="/admin/posts/new">New post</a><a href="/admin/projects/new">New project</a><a href="/">View site</a><form method="post" action="/admin/logout"><button>Log out</button></form></div>
+</nav>
+{% block content %}{% endblock %}
+</div>
+</body>
+</html>

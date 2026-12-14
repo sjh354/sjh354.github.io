@@ -1,0 +1,31 @@
+services:
+  db:
+    image: ${CI_POSTGRES_IMAGE:?}
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  rust:
+    user: ${CI_USER:?}
+    environment:
+      CARGO_HOME: ${CI_CARGO_HOME:?}
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+
+  app:
+    image: ${CI_IMAGE:?}
+    platform: ${CI_PLATFORM:?}
+    build:
+      context: .
+      labels:
+        org.opencontainers.image.source: https://github.com/sjh354/sjh354.github.io
+        io.sjh354.blog.ci.source: ${CI_SOURCE_DIGEST:?}
+    ports: !reset []
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /data/media:uid=1000,gid=1000
+      - /data/books:uid=1000,gid=1000
+    environment:
+      DATABASE_URL: postgres://blog:blog@db:5432/blog_image
