@@ -354,6 +354,7 @@ dependencies = [
  "comrak",
  "http-body-util",
  "migration",
+ "regex",
  "sea-orm",
  "sea-orm-migration",
  "syntect",

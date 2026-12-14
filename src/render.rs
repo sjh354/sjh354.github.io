@@ -6,6 +6,7 @@ use comrak::{
     plugins::syntect::{SyntectAdapter, SyntectAdapterBuilder},
     Options,
 };
+use regex::Regex;
 use syntect::{
     highlighting::ThemeSet,
     html::{css_for_theme_with_class_style, ClassStyle},
@@ -29,9 +30,16 @@ pub fn markdown(md: &str) -> String {
 
     let mut plugins = Plugins::default();
     plugins.render.codefence_syntax_highlighter = Some(highlight);
-    markdown_to_html_with_plugins(md, &options, &plugins)
-        .replace("<p><figure>", "<div class=\"figs\"><figure>")
-        .replace("</figure></p>", "</figure></div>")
+    let html = markdown_to_html_with_plugins(md, &options, &plugins);
+    static FIGS: OnceLock<Regex> = OnceLock::new();
+    FIGS.get_or_init(|| {
+        Regex::new(
+            r"<p>((?:<figure><img[^>]*>(?:<figcaption>[^<]*</figcaption>)?</figure>\s*)+)</p>",
+        )
+        .unwrap()
+    })
+    .replace_all(&html, r#"<div class="figs">$1</div>"#)
+    .into_owned()
 }
 
 pub fn highlight_css() -> &'static str {
@@ -85,5 +93,16 @@ mod tests {
         assert!(html.contains("<div class=\"figs\"><figure><img src=\"/a.png\""));
         assert!(html.contains("<figcaption>cap</figcaption></figure></div>"));
         assert!(!html.contains("<p><figure>"));
+    }
+
+    #[test]
+    fn groups_only_image_only_paragraphs() {
+        let html = markdown("![](/a.png) ![](/b.png)\n\n![](/c.png) after\n\n![](/d.png \"x\")\n");
+        assert!(html.contains(
+            r#"<div class="figs"><figure><img src="/a.png" alt="" /></figure> <figure><img src="/b.png" alt="" /></figure></div>"#
+        ));
+        assert!(html.contains(r#"<p><figure><img src="/c.png" alt="" /></figure> after</p>"#));
+        assert!(html.contains(r#"<div class="figs"><figure><img src="/d.png" alt="" title="x" /><figcaption>x</figcaption></figure></div>"#));
+        assert_eq!(html.matches("<div").count(), html.matches("</div>").count());
     }
 }

@@ -5,5 +5,7 @@ services:
       POSTGRES_USER: blog
       POSTGRES_PASSWORD: blog
       POSTGRES_DB: blog
+    volumes:
+      - ./scripts/dev-db:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:55432:5432"

@@ -1,33 +1,43 @@
 # Homepage
 
-- Theme : Jekyll - al-folio
-- Github Pages로 배포중
-- Github action 여러개 돌아가는데 뭐 버전 이미 닫힌것도있고 그렇긴 한데 걍 쓰자
+sjh354.xyz를 서빙하는 Rust(axum) 서버입니다. 글과 프로젝트는 PostgreSQL에 저장하고, 요청마다 DB를 조회해 HTML을 렌더링합니다.
 
-## 로컬에 설치 및 실행
+- 메인·CV 페이지: `templates/`의 askama 템플릿
+- 글 본문: DB의 마크다운을 comrak으로 렌더링, 수식은 KaTeX(`web/src/math.js`)로 브라우저에서 렌더링
+- 이미지: `MEDIA_DIR` 폴더를 `/media`로 제공
+
+## 로컬 실행
 
 ```bash
-brew install rbenv ruby-build
-
-echo 'eval "$(rbenv init - zsh)"' >> ~/.zshrc
-source ~/.zshrc
-
-rbenv install 3.3.0
-rbenv global 3.3.0
-
-ruby -v
-
-gem install jekyll bundler
-
-bundle install
-
-bundle exec jekyll serve
+cp .env.example .env
+docker compose -p blog-dev up -d db
+npm --prefix web ci
+npm --prefix web run build
+set -a && . ./.env && set +a
+cargo run -- migrate
+cargo run -- serve
 ```
 
-## 사용법
+`docker compose`는 처음 볼륨을 만들 때 `scripts/dev-db/`의 SQL로 테스트용 `blog_test` DB도 만듭니다.
 
-- 설정 같은건 \_config.yml 파일 수정
-- 블로그 글은 \_pages/ 폴더 안에 탬플릿 써놓은거 갖고 갖다쓰기
+## 테스트
+
+```bash
+TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
+```
+
+테스트는 `TEST_DATABASE_URL` DB의 `posts`, `projects` 테이블을 비우므로 개발 DB와 다른 DB를 지정합니다.
+
+## 기존 Jekyll 글 이전
+
+`scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 같은 slug가 있으면 덮어씁니다.
+
+```bash
+python3 scripts/import_jekyll.py . --sql /tmp/import.sql --media media
+docker exec -i blog-dev-db-1 psql -v ON_ERROR_STOP=1 -U blog < /tmp/import.sql
+```
+
+운영 DB 이전을 마칠 때까지 `_posts/`, `_projects/`, `assets/img/blog/`는 지우지 않습니다.
 
 ## 문서만 변경한 경우의 CI
 

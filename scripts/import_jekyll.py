@@ -47,12 +47,12 @@ def outside_code(text, fn):
 
 def normalize(text):
     def prose(t):
-        t = FIGURE.sub(r"![](/media/\1)", t)
+        t = FIGURE.sub(r"\n\n![](/media/\1)\n\n", t)
         t = ROW.sub(lambda m: " ".join(re.findall(r"!\[\]\([^)]+\)", m.group(1))), t)
         t = CAPTION.sub(lambda m: f'![]({m.group(2)} "{m.group(3)}")', t)
-        t = t.replace("<!-- prettier-ignore -->\n", "")
+        t = t.replace("<!-- prettier-ignore -->\n", "").replace(' markdown="1"', "")
         t = re.sub(r"(?:^> <p><span>.*\n)+\{: \.block-headinfo\}", paper_block, t, flags=re.M)
-        t = re.sub(r"^\s*<br\s*/?>\s*\n", "", t, flags=re.M)
+        t = re.sub(r"^[ \t]*<br\s*/?>[ \t]*\n", "", t, flags=re.M)
         t = DISPLAY_MATH.sub(lambda m: f"{m.group(1)}$$\n{m.group(1)}{m.group(2).strip()}\n{m.group(1)}$$", t)
         t = INLINE_MATH.sub(r"$\1$", t)
         t = BARE_WWW.sub(lambda m: f"`{m.group(0)}`", t)
