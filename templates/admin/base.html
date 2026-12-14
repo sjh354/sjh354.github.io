@@ -47,6 +47,13 @@ tr.dragging .grip{cursor:grabbing}
 .picker-menu li{padding:5px 6px;border-radius:4px;cursor:pointer;color:var(--ink);font-size:14px}
 .picker-menu li.active{background:var(--tint)}
 .picker-menu .create{color:var(--mute)}
+.select-btn{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:38px;padding:7px 9px;font:inherit;font-size:15px;color:var(--ink);text-align:left;background:var(--bg);border:1px solid var(--hair);border-radius:4px;cursor:pointer}
+.select-btn:focus-visible{outline:0;border-color:var(--rule)}
+.caret{color:var(--mute);font-size:12px}
+.select-pop{position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--hair);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.12);overflow:hidden}
+.select-pop .picker-input{display:block;width:100%;padding:8px 10px;border-bottom:1px solid var(--hair)}
+.select-pop .picker-menu{position:static;border:0;border-radius:0;box-shadow:none}
+.picker-menu .check{float:right;color:var(--mute)}
 .thumb img{max-width:320px;border:1px solid var(--hair)}
 .actions{display:flex;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--hair)}
 </style>

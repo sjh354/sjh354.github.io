@@ -43,12 +43,11 @@ const drop = async () => {
   row = null;
   const ids = order();
   if (ids === before) return;
-  msg.textContent = "저장 중…";
   const res = await fetch("/admin/projects/order", {
     method: "POST",
     body: new URLSearchParams({ ids }),
   }).catch(() => null);
-  msg.textContent = res?.ok ? "순서를 저장했습니다." : "순서를 저장하지 못했습니다. 새로고침한 뒤 다시 시도하세요.";
+  msg.textContent = res?.ok ? "" : "순서를 저장하지 못했습니다. 새로고침한 뒤 다시 시도하세요.";
 };
 list.addEventListener("pointerup", drop);
 list.addEventListener("pointercancel", drop);
