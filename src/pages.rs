@@ -8,7 +8,7 @@ use chrono::{DateTime, Datelike, FixedOffset, Utc};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 
 use crate::{
-    entity::{posts, projects},
+    entity::{books, posts, projects},
     render::{markdown, slugify},
     AppState,
 };
@@ -103,6 +103,12 @@ struct Index {
     columns: [Vec<ProjectView>; 2],
     papers: Vec<PostLink>,
     notes: Vec<PostLink>,
+    books: Vec<BookLink>,
+}
+
+pub struct BookLink {
+    pub url: String,
+    pub title: String,
 }
 
 pub async fn index(State(state): State<AppState>) -> Result<Response> {
@@ -151,6 +157,17 @@ pub async fn index(State(state): State<AppState>) -> Result<Response> {
         columns: [views, right],
         papers: papers.iter().map(PostLink::new).collect(),
         notes: notes.iter().map(PostLink::new).collect(),
+        books: books::Entity::find()
+            .filter(books::Column::SyncedAt.is_not_null())
+            .order_by_asc(books::Column::Id)
+            .all(&state.db)
+            .await?
+            .into_iter()
+            .map(|b| BookLink {
+                url: format!("/books/{}/", b.slug),
+                title: b.title,
+            })
+            .collect(),
     })
 }
 

@@ -14,5 +14,13 @@
  {% for p in projects %}<tr data-id="{{ p.id }}"><td class="grip">⠿</td><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td></tr>{% endfor %}
  </tbody>
 </table>
+<div class="bar" id="books"><h2>Books ({{ books.len() }})</h2></div>
+{% if let Some(e) = error %}<p class="note err">{{ e }}</p>{% endif %}
+<table>
+ <tbody>
+ {% for b in books %}<tr><td><a href="/books/{{ b.slug }}/">{{ b.title }}</a> <span class="repo">{{ b.repo }}</span></td><td class="num">{{ b.release }}</td><td class="row-actions"><form method="post" action="/admin/books/{{ b.id }}/sync"><button class="btn ghost">Sync</button></form><form method="post" action="/admin/books/{{ b.id }}/delete" onsubmit="return confirm('이 책을 삭제할까요?')"><button class="btn danger">Delete</button></form></td></tr>{% endfor %}
+ </tbody>
+</table>
+<form class="add-book" method="post" action="/admin/books"><label>Repo<input type="text" name="repo" required></label><button class="btn">Add book</button></form>
 <script type="module" src="/assets/order.js"></script>
 {% endblock %}

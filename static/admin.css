@@ -47,3 +47,9 @@ tr.dragging .grip{cursor:grabbing}
 .picker-menu .check{float:right;color:var(--mute)}
 .thumb img{max-width:320px;border:1px solid var(--hair)}
 .actions{display:flex;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--hair)}
+td .repo{color:var(--mute);font-size:13px;margin-left:6px}
+td.row-actions{width:1%;white-space:nowrap}
+td.row-actions form{display:inline-block;margin-left:6px}
+td.row-actions .btn{padding:4px 10px;font-size:14px}
+form.add-book{display:flex;gap:10px;align-items:end;margin-top:12px}
+form.add-book label{flex:1}

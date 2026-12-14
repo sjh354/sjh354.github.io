@@ -44,6 +44,9 @@ async fn main() -> Result<()> {
                 assets: PathBuf::from(
                     std::env::var("ASSETS_DIR").unwrap_or_else(|_| "web/dist".into()),
                 ),
+                books: PathBuf::from(std::env::var("BOOKS_DIR").unwrap_or_else(|_| "books".into())),
+                github_api: std::env::var("GITHUB_API")
+                    .unwrap_or_else(|_| "https://api.github.com".into()),
                 access: blog::auth::AccessConfig::from_env(),
                 dev_login: if cfg!(debug_assertions) {
                     std::env::var("DEV_LOGIN_EMAIL").ok()

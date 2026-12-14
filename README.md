@@ -5,6 +5,7 @@ sjh354.xyz를 서빙하는 Rust(axum) 서버입니다. 글과 프로젝트는 Po
 - 메인·CV 페이지: `templates/`의 askama 템플릿
 - 글 본문: DB의 마크다운을 comrak으로 렌더링, 수식은 KaTeX(`web/src/math.js`)로 브라우저에서 렌더링
 - 이미지: `MEDIA_DIR` 폴더를 `/media`로 제공
+- 책: `BOOKS_DIR/<저장소 이름>/` 폴더를 `/books/<저장소 이름>/`으로 제공
 
 ## 로컬 실행
 
@@ -26,7 +27,7 @@ cargo run -- serve
 TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 ```
 
-테스트는 `TEST_DATABASE_URL` DB의 `posts`, `projects` 테이블을 비우므로 개발 DB와 다른 DB를 지정합니다.
+테스트는 `TEST_DATABASE_URL` DB의 `posts`, `projects`, `sessions`, `books` 테이블을 비우므로 개발 DB와 다른 DB를 지정합니다.
 
 ## 관리 화면
 
@@ -37,6 +38,16 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 - 로그인하지 않은 상태에서 `/login`과 `/admin`은 404로 응답합니다.
 - 설정값: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS` (`.env.example` 참고)
 - 로컬에서는 디버그 빌드에서만 `DEV_LOGIN_EMAIL`로 검증 없이 로그인할 수 있습니다.
+
+## 책
+
+책은 각 저장소가 빌드한 HTML을 GitHub Release로 올리고, 이 서버가 받아 와서 제공합니다.
+
+- 책 저장소는 빌드 결과 폴더의 내용을 `tar -czf book.tar.gz -C _book .`로 묶어 최신 Release에 `book.tar.gz`로 첨부합니다. 맨 위에 `index.html`이 있어야 합니다.
+- 관리 화면의 Books에서 `소유자/저장소`를 입력하면 최신 Release를 내려받아 `/books/<저장소 이름 소문자>/`로 제공하고, 메인 페이지의 4 BOOKS 절에 `index.html`의 `<title>`로 표시합니다.
+- 책을 갱신하면 Sync를 누릅니다. 새 파일을 `BOOKS_DIR/.staging`에 모두 푼 뒤 기존 폴더와 바꾸므로, 실패하면 기존 책이 그대로 남습니다.
+- 압축 파일은 200MB, 푼 크기는 1GB, 파일 수는 20,000개까지 받습니다. 파일·폴더가 아닌 항목이나 폴더 밖을 가리키는 경로가 있으면 거절합니다.
+- 공개 저장소의 Release만 받을 수 있습니다. 서버에서 `api.github.com`과 `github.com`으로 나가는 연결이 필요합니다.
 
 ## 문서만 변경한 경우의 CI
 

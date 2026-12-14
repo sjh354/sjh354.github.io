@@ -10,10 +10,12 @@ use serde::Deserialize;
 
 use crate::{auth::Admin, entity, pages::AppError, AppState};
 
+mod books;
 mod media;
 mod posts;
 mod projects;
 
+pub use books::{create_book, delete_book, sync_book};
 pub use media::upload;
 pub use posts::{create_post, delete_post, edit_post, new_post, update_post};
 pub use projects::{
@@ -51,11 +53,21 @@ pub struct ProjectRow {
     pub title: String,
 }
 
+pub struct BookRow {
+    pub id: i64,
+    pub slug: String,
+    pub repo: String,
+    pub title: String,
+    pub release: String,
+}
+
 #[derive(Template)]
 #[template(path = "admin/index.html")]
 struct Index {
     posts: Vec<PostRow>,
     projects: Vec<ProjectRow>,
+    books: Vec<BookRow>,
+    error: Option<String>,
 }
 
 fn status(published_at: Option<&DateTime<FixedOffset>>) -> String {
@@ -72,6 +84,14 @@ fn status(published_at: Option<&DateTime<FixedOffset>>) -> String {
 }
 
 pub async fn index(State(state): State<AppState>, _admin: Admin) -> Result<Response> {
+    render_index(&state, None, StatusCode::OK).await
+}
+
+pub(super) async fn render_index(
+    state: &AppState,
+    error: Option<String>,
+    code: StatusCode,
+) -> Result<Response> {
     let posts = entity::posts::Entity::find()
         .order_by_desc(entity::posts::Column::PublishedAt)
         .all(&state.db)
@@ -94,5 +114,31 @@ pub async fn index(State(state): State<AppState>, _admin: Admin) -> Result<Respo
             title: p.title,
         })
         .collect();
-    page(Index { posts, projects }, StatusCode::OK)
+    let books = entity::books::Entity::find()
+        .order_by_asc(entity::books::Column::Id)
+        .all(&state.db)
+        .await?
+        .into_iter()
+        .map(|b| BookRow {
+            id: b.id,
+            release: match (b.release_tag, b.synced_at) {
+                (Some(tag), Some(at)) => {
+                    format!("{tag} · {}", at.with_timezone(&kst()).format("%Y-%m-%d"))
+                }
+                _ => String::new(),
+            },
+            slug: b.slug,
+            repo: b.repo,
+            title: b.title,
+        })
+        .collect();
+    page(
+        Index {
+            posts,
+            projects,
+            books,
+            error,
+        },
+        code,
+    )
 }

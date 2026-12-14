@@ -52,6 +52,8 @@ async fn public_pages() {
         blog::Config {
             media,
             assets: std::env::temp_dir(),
+            books: std::env::temp_dir().join("blog-test-books"),
+            github_api: "http://127.0.0.1:9".into(),
             access: None,
             dev_login: None,
         },

@@ -1,5 +1,9 @@
 use std::process::{Command, Stdio};
-use std::{io::Write, path::PathBuf};
+use std::{
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 use axum::{body::Body, http::Request, routing::get, Json, Router};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -156,7 +160,7 @@ async fn admin_flow() {
         std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL for a disposable database");
     let db = Database::connect(url).await.unwrap();
     blog::migration::Migrator::up(&db, None).await.unwrap();
-    db.execute_unprepared("TRUNCATE posts, projects, sessions RESTART IDENTITY CASCADE;")
+    db.execute_unprepared("TRUNCATE posts, projects, sessions, books RESTART IDENTITY CASCADE;")
         .await
         .unwrap();
 
@@ -181,6 +185,8 @@ async fn admin_flow() {
         blog::Config {
             media: media.clone(),
             assets: std::env::temp_dir(),
+            books: std::env::temp_dir().join("blog-test-books"),
+            github_api: "http://127.0.0.1:9".into(),
             access: Some(AccessConfig {
                 certs_url: format!("{issuer}/cdn-cgi/access/certs"),
                 issuer: issuer.clone(),
@@ -429,14 +435,136 @@ async fn admin_flow() {
     assert_eq!(send(&app, get_req("/admin", &cookie)).await.status, 404);
     assert_eq!(count(&db, "SELECT count(*) FROM sessions").await, 0);
 
+    let asset: Arc<Mutex<Vec<u8>>> = Arc::default();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let github = format!("http://{}", listener.local_addr().unwrap());
+    let served = asset.clone();
+    let base = github.clone();
+    let fake = Router::new()
+        .route(
+            "/repos/sjh354/notes/releases/latest",
+            get(move || {
+                let base = base.clone();
+                async move {
+                    Json(json!({
+                        "tag_name": "v1",
+                        "assets": [
+                            {"name": "other.zip", "size": 1, "browser_download_url": format!("{base}/nope")},
+                            {"name": "book.tar.gz", "size": 10, "browser_download_url": format!("{base}/dl")}
+                        ]
+                    }))
+                }
+            }),
+        )
+        .route(
+            "/dl",
+            get(move || {
+                let bytes = served.lock().unwrap().clone();
+                async move { bytes }
+            }),
+        );
+    tokio::spawn(async move { axum::serve(listener, fake).await.unwrap() });
+    *asset.lock().unwrap() = book_archive(&[
+        ("index.html", "<title>My Notes</title>"),
+        ("chapters/a.html", "chapter a"),
+    ]);
+
+    let books = media.join("books");
     let dev = blog::app(
         db.clone(),
         blog::Config {
             media,
             assets: std::env::temp_dir(),
+            books: books.clone(),
+            github_api: github,
             access: None,
             dev_login: Some("dev@example.com".into()),
         },
     );
-    assert_eq!(send(&dev, get_req("/login", "")).await.location, "/admin");
+    let res = send(&dev, get_req("/login", "")).await;
+    assert_eq!(res.location, "/admin");
+    let cookie = res.cookie.split(';').next().unwrap().to_string();
+
+    let res = send(&dev, form("/admin/books", &cookie, "repo=sjh354/missing")).await;
+    assert_eq!(res.status, 502);
+    assert!(res.body.contains("note err"));
+    let res = send(&dev, form("/admin/books", &cookie, "repo=bad%20name")).await;
+    assert_eq!(res.status, 422);
+    assert_eq!(count(&db, "SELECT count(*) FROM books").await, 0);
+
+    let res = send(&dev, form("/admin/books", &cookie, "repo=sjh354%2Fnotes")).await;
+    assert_eq!((res.status, res.location.as_str()), (303, "/admin#books"));
+    assert!(send(&dev, get_req("/", ""))
+        .await
+        .body
+        .contains(r#"<h3>4.1&nbsp; <a href="/books/notes/">My Notes</a></h3>"#));
+    let res = send(&dev, get_req("/books/notes/", "")).await;
+    assert!(res.status == 200 && res.body.contains("My Notes"));
+    assert_eq!(
+        send(&dev, get_req("/books/notes/chapters/a.html", ""))
+            .await
+            .body,
+        "chapter a"
+    );
+    assert_eq!(
+        send(&dev, get_req("/books/notes", "")).await.location,
+        "/books/notes/"
+    );
+    assert_eq!(
+        send(&dev, get_req("/books/.staging/", "")).await.status,
+        404
+    );
+    assert_eq!(send(&dev, get_req("/cv/", "")).await.status, 200);
+    assert_eq!(
+        send(&dev, form("/admin/books", &cookie, "repo=other%2Fnotes"))
+            .await
+            .status,
+        422
+    );
+
+    *asset.lock().unwrap() = book_archive(&[("index.html", "<title>Notes 2</title>")]);
+    let res = send(&dev, form("/admin/books/1/sync", &cookie, "")).await;
+    assert_eq!(res.status, 303);
+    assert!(send(&dev, get_req("/admin", &cookie))
+        .await
+        .body
+        .contains("Notes 2"));
+    assert_eq!(
+        send(&dev, get_req("/books/notes/chapters/a.html", ""))
+            .await
+            .status,
+        404
+    );
+
+    *asset.lock().unwrap() = b"broken".to_vec();
+    assert_eq!(
+        send(&dev, form("/admin/books/1/sync", &cookie, ""))
+            .await
+            .status,
+        502
+    );
+    assert!(send(&dev, get_req("/books/notes/", ""))
+        .await
+        .body
+        .contains("Notes 2"));
+
+    let res = send(&dev, form("/admin/books/1/delete", &cookie, "")).await;
+    assert_eq!(res.status, 303);
+    assert_eq!(count(&db, "SELECT count(*) FROM books").await, 0);
+    assert!(!books.join("notes").exists());
+    assert!(!send(&dev, get_req("/", "")).await.body.contains("BOOKS"));
+}
+
+fn book_archive(files: &[(&str, &str)]) -> Vec<u8> {
+    let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
+        Vec::new(),
+        flate2::Compression::fast(),
+    ));
+    for (path, body) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(body.len() as u64);
+        header.set_mode(0o644);
+        tar.append_data(&mut header, path, body.as_bytes()).unwrap();
+    }
+    tar.into_inner().unwrap().finish().unwrap()
 }

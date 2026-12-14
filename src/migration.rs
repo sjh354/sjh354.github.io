@@ -10,6 +10,7 @@ impl MigratorTrait for Migrator {
             Box::new(PostTags),
             Box::new(Sessions),
             Box::new(ProjectRepo),
+            Box::new(Books),
         ]
     }
 }
@@ -167,6 +168,43 @@ impl MigrationTrait for ProjectRepo {
                  UPDATE projects SET slug = id::text;
                  ALTER TABLE projects ALTER COLUMN slug SET NOT NULL;",
             )
+            .await?;
+        Ok(())
+    }
+}
+
+struct Books;
+
+impl MigrationName for Books {
+    fn name(&self) -> &str {
+        "m20261214_000005_books"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for Books {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(
+                "CREATE TABLE books (
+                    id BIGSERIAL PRIMARY KEY,
+                    slug TEXT NOT NULL UNIQUE,
+                    repo TEXT NOT NULL,
+                    title TEXT NOT NULL DEFAULT '',
+                    release_tag TEXT,
+                    synced_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );",
+            )
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared("DROP TABLE books;")
             .await?;
         Ok(())
     }

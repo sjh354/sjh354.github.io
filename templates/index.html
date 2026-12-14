@@ -57,4 +57,14 @@
   </div>
  </div>
 </section>
+{% if !books.is_empty() %}
+
+<section id="books">
+ <h2>4&nbsp; BOOKS</h2>
+ <div class="links">
+  {% for b in books %}<h3>4.{{ loop.index }}&nbsp; <a href="{{ b.url }}">{{ b.title }}</a></h3>
+  {% endfor %}
+ </div>
+</section>
+{% endif %}
 {% endblock %}
