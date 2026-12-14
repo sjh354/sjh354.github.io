@@ -102,7 +102,6 @@ def projects(root):
     for p in sorted((root / "_projects").glob("*.md")):
         meta, body = front_matter(p.read_text(encoding="utf-8"))
         out.append({
-            "slug": p.stem,
             "title": meta["title"],
             "url": meta.get("redirect") or None,
             "description": meta.get("description", ""),
@@ -121,12 +120,13 @@ def sql(ps, prs):
             "description = EXCLUDED.description, category = EXCLUDED.category, tags = EXCLUDED.tags, "
             "body_md = EXCLUDED.body_md, published_at = EXCLUDED.published_at, updated_at = now();"
         )
-    for p in prs:
+    if prs:
+        rows = ", ".join(
+            f"({q(p['title'])}, {q(p['url'])}, {q(p['description'])}, {p['sort_order']})" for p in prs
+        )
         lines.append(
-            "INSERT INTO projects (slug, title, url, description, sort_order) VALUES ("
-            f"{q(p['slug'])}, {q(p['title'])}, {q(p['url'])}, {q(p['description'])}, {p['sort_order']}) "
-            "ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, url = EXCLUDED.url, "
-            "description = EXCLUDED.description, sort_order = EXCLUDED.sort_order, updated_at = now();"
+            "INSERT INTO projects (title, url, description, sort_order) "
+            f"SELECT * FROM (VALUES {rows}) AS v WHERE NOT EXISTS (SELECT 1 FROM projects);"
         )
     lines.append("COMMIT;")
     return "\n".join(lines) + "\n"

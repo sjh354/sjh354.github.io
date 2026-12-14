@@ -34,7 +34,7 @@
   <div>
    {% for p in col %}
    <div class="proj">
-    <h3>2.{{ p.n }}&nbsp; {% if let Some(url) = p.url %}<a href="{{ url }}">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}</h3>
+    <h3>2.{{ p.n }}&nbsp; {% if let Some(url) = p.url %}<a href="{{ url }}">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}{% if let Some(repo) = p.repo_url %} <a class="repo" href="{{ repo }}">[code]</a>{% endif %}</h3>
     {% if let Some(thumb) = p.thumbnail %}<figure class="thumb"><img src="{{ thumb }}" alt="{{ p.title }}" loading="lazy"><figcaption><b>Fig. {{ p.fig }}.</b> {{ p.title }}</figcaption></figure>{% endif %}
     {% if !p.description.is_empty() %}<p>{{ p.description }}</p>{% endif %}
    </div>

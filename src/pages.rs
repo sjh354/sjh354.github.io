@@ -90,6 +90,7 @@ pub struct ProjectView {
     pub n: usize,
     pub title: String,
     pub url: Option<String>,
+    pub repo_url: Option<String>,
     pub description: String,
     pub thumbnail: Option<String>,
     pub fig: usize,
@@ -107,6 +108,7 @@ struct Index {
 pub async fn index(State(state): State<AppState>) -> Result<Response> {
     let rows = projects::Entity::find()
         .order_by_asc(projects::Column::SortOrder)
+        .order_by_asc(projects::Column::Id)
         .all(&state.db)
         .await?;
     let mut fig = 1;
@@ -121,6 +123,7 @@ pub async fn index(State(state): State<AppState>) -> Result<Response> {
                 n: i + 1,
                 title: p.title,
                 url: p.url,
+                repo_url: p.repo_url,
                 description: p.description,
                 thumbnail: p.thumbnail,
                 fig,

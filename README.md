@@ -40,7 +40,7 @@ TEST_DATABASE_URL=postgres://blog:blog@127.0.0.1:55432/blog_test cargo test
 
 ## 기존 Jekyll 글 이전
 
-`scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 같은 slug가 있으면 덮어씁니다.
+`scripts/import_jekyll.py`가 `_posts/`, `_projects/`를 읽어 SQL을 만들고 `assets/img/blog/`를 `media/blog/`로 복사합니다. 글은 같은 slug가 있으면 덮어쓰고, 프로젝트는 `projects` 테이블이 비어 있을 때만 넣습니다.
 
 ```bash
 python3 scripts/import_jekyll.py . --sql /tmp/import.sql --media media

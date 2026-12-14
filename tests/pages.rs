@@ -37,9 +37,9 @@ async fn public_pages() {
            ('note', 'A note', '', '개발', ARRAY['정보'], E'plain <s>html</s>', '2025-01-01 00:00+09'),
            ('draft', 'Draft', '', '개발', '{}', 'x', NULL),
            ('later', 'Later', '', '개발', '{}', 'x', now() + interval '1 day');
-         INSERT INTO projects (slug, title, url, description, thumbnail, sort_order) VALUES
-           ('a', 'Proj A', 'https://example.com/a', 'desc <b>A</b>', '/media/a.png', 0),
-           ('b', 'Proj B', NULL, 'desc B', NULL, 1);",
+         INSERT INTO projects (title, url, description, thumbnail, sort_order) VALUES
+           ('Proj A', 'https://example.com/a', 'desc <b>A</b>', '/media/a.png', 0),
+           ('Proj B', NULL, 'desc B', NULL, 1);",
     )
     .await
     .unwrap();

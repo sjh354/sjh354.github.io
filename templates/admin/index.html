@@ -9,10 +9,49 @@
  </tbody>
 </table>
 <div class="bar"><h2>프로젝트 {{ projects.len() }}개</h2><a class="btn" href="/admin/projects/new">새 프로젝트</a></div>
+<p class="hint" id="order-msg">⠿를 끌어 순서를 바꾸면 바로 저장됩니다.</p>
 <table>
- <thead><tr><th>제목</th><th>순서</th></tr></thead>
- <tbody>
- {% for p in projects %}<tr><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td><td class="num">{{ p.sort_order }}</td></tr>{% endfor %}
+ <tbody id="project-list">
+ {% for p in projects %}<tr data-id="{{ p.id }}"><td class="grip" title="끌어서 순서 바꾸기">⠿</td><td><a href="/admin/projects/{{ p.id }}">{{ p.title }}</a></td></tr>{% endfor %}
  </tbody>
 </table>
+<script>
+const list = document.getElementById("project-list");
+const msg = document.getElementById("order-msg");
+const order = () => [...list.children].map((r) => r.dataset.id).join(",");
+let row = null;
+let before = "";
+list.addEventListener("pointerdown", (e) => {
+  const grip = e.target.closest(".grip");
+  if (!grip) return;
+  e.preventDefault();
+  row = grip.parentElement;
+  before = order();
+  row.classList.add("dragging");
+  grip.setPointerCapture(e.pointerId);
+});
+list.addEventListener("pointermove", (e) => {
+  if (!row) return;
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest("#project-list > tr");
+  if (!over || over === row) return;
+  const box = over.getBoundingClientRect();
+  if (e.clientY > box.top + box.height / 2) over.after(row);
+  else over.before(row);
+});
+const drop = async () => {
+  if (!row) return;
+  row.classList.remove("dragging");
+  row = null;
+  const ids = order();
+  if (ids === before) return;
+  msg.textContent = "저장 중…";
+  const res = await fetch("/admin/projects/order", {
+    method: "POST",
+    body: new URLSearchParams({ ids }),
+  }).catch(() => null);
+  msg.textContent = res?.ok ? "순서를 저장했습니다." : "순서를 저장하지 못했습니다. 새로고침한 뒤 다시 시도하세요.";
+};
+list.addEventListener("pointerup", drop);
+list.addEventListener("pointercancel", drop);
+</script>
 {% endblock %}

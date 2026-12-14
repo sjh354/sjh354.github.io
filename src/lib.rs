@@ -61,6 +61,7 @@ fn admin_routes() -> Router<AppState> {
         .route("/admin/posts/{id}/delete", post(admin::delete_post))
         .route("/admin/projects", post(admin::create_project))
         .route("/admin/projects/new", get(admin::new_project))
+        .route("/admin/projects/order", post(admin::reorder_projects))
         .route(
             "/admin/projects/{id}",
             get(admin::edit_project).post(admin::update_project),

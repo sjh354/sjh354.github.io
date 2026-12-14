@@ -264,6 +264,17 @@ async fn admin_flow() {
     assert!(dup.status == 422 && dup.body.contains("같은 slug"));
     let bad = send(&app, form("/admin/posts", &cookie, "title=x&slug=a%2Fb")).await;
     assert_eq!(bad.status, 422);
+    let auto = send(&app, form("/admin/posts", &cookie, "title=Auto&slug=+")).await;
+    assert_eq!(auto.location, "/admin/posts/2?saved=1");
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM posts WHERE id = 2 AND slug ~ '^[0-9a-f]{8}$'"
+        )
+        .await,
+        1
+    );
+    send(&app, form("/admin/posts/2/delete", &cookie, "")).await;
 
     let draft = "title=Hello&slug=hello&published_at=&body_md=changed";
     assert_eq!(
@@ -305,9 +316,8 @@ async fn admin_flow() {
             &cookie,
             &[
                 ("title", b"Proj <x>"),
-                ("slug", b"proj"),
                 ("url", b"https://example.com"),
-                ("sort_order", b"0"),
+                ("repo_url", b"https://github.com/u/proj"),
                 ("description", b"plain *text*"),
                 ("thumbnail", PNG),
             ],
@@ -323,34 +333,34 @@ async fn admin_flow() {
         main.contains("Proj &#60;x&#62;")
             && main.contains("plain *text*")
             && main.contains(r#"<img src="/media/projects/"#)
+            && main.contains(r#"<a class="repo" href="https://github.com/u/proj">[code]</a>"#)
     );
     let js = send(
         &app,
         multipart(
             "/admin/projects/1",
             &cookie,
-            &[
-                ("title", b"P"),
-                ("slug", b"proj"),
-                ("url", b"javascript:alert(1)"),
-                ("sort_order", b"0"),
-            ],
+            &[("title", b"P"), ("url", b"javascript:alert(1)")],
         ),
     )
     .await;
     assert_eq!(js.status, 422);
+    let js_repo = send(
+        &app,
+        multipart(
+            "/admin/projects/1",
+            &cookie,
+            &[("title", b"P"), ("repo_url", b"javascript:alert(1)")],
+        ),
+    )
+    .await;
+    assert_eq!(js_repo.status, 422);
     let removed = send(
         &app,
         multipart(
             "/admin/projects/1",
             &cookie,
-            &[
-                ("title", b"P"),
-                ("slug", b"proj"),
-                ("url", b""),
-                ("sort_order", b"1"),
-                ("remove_thumbnail", b"on"),
-            ],
+            &[("title", b"P"), ("url", b""), ("remove_thumbnail", b"on")],
         ),
     )
     .await;
@@ -359,6 +369,33 @@ async fn admin_flow() {
         .await
         .body
         .contains("/media/projects/"));
+
+    let second = send(
+        &app,
+        multipart("/admin/projects", &cookie, &[("title", b"Second")]),
+    )
+    .await;
+    assert_eq!(second.location, "/admin/projects/2?saved=1");
+    let main = send(&app, get_req("/", "")).await.body;
+    assert!(main.find("2.1&nbsp; P").unwrap() < main.find("2.2&nbsp; Second").unwrap());
+    let reorder = send(&app, form("/admin/projects/order", &cookie, "ids=2%2C1")).await;
+    assert_eq!(reorder.status, 204);
+    let main = send(&app, get_req("/", "")).await.body;
+    assert!(main.contains("2.1&nbsp; Second") && main.contains("2.2&nbsp; P"));
+    let admin = send(&app, get_req("/admin", &cookie)).await.body;
+    assert!(admin.find(r#"data-id="2""#).unwrap() < admin.find(r#"data-id="1""#).unwrap());
+    assert_eq!(
+        send(&app, form("/admin/projects/order", &cookie, "ids=2%2Cx"))
+            .await
+            .status,
+        400
+    );
+    assert_eq!(
+        send(&app, form("/admin/projects/order", "", "ids=1%2C2"))
+            .await
+            .status,
+        404
+    );
 
     assert_eq!(
         send(&app, form("/admin/posts/1/delete", &cookie, ""))

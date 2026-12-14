@@ -47,9 +47,9 @@ pub mod projects {
     pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
-        pub slug: String,
         pub title: String,
         pub url: Option<String>,
+        pub repo_url: Option<String>,
         pub description: String,
         pub thumbnail: Option<String>,
         pub sort_order: i32,

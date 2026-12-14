@@ -8,7 +8,10 @@ use axum::{
     Form, Json,
 };
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDateTime, Utc};
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, NotSet, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    sea_query::Expr, ActiveModelTrait, ColumnTrait, EntityTrait, NotSet, QueryFilter, QueryOrder,
+    Set, TransactionTrait,
+};
 use serde::Deserialize;
 
 use crate::{
@@ -41,6 +44,12 @@ fn valid_slug(s: &str) -> bool {
         && !s.starts_with('.')
 }
 
+fn random_slug() -> Result<String> {
+    let mut bytes = [0u8; 4];
+    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("random: {e}"))?;
+    Ok(hex::encode(bytes))
+}
+
 pub struct PostRow {
     pub id: i64,
     pub title: String,
@@ -50,7 +59,6 @@ pub struct PostRow {
 pub struct ProjectRow {
     pub id: i64,
     pub title: String,
-    pub sort_order: i32,
 }
 
 #[derive(Template)]
@@ -85,13 +93,13 @@ pub async fn index(State(state): State<AppState>, admin: Admin) -> Result<Respon
         .collect();
     let projects = projects::Entity::find()
         .order_by_asc(projects::Column::SortOrder)
+        .order_by_asc(projects::Column::Id)
         .all(&state.db)
         .await?
         .into_iter()
         .map(|p| ProjectRow {
             id: p.id,
             title: p.title,
-            sort_order: p.sort_order,
         })
         .collect();
     page(
@@ -200,6 +208,18 @@ async fn check_post(
     f.category = f.category.trim().to_string();
     if f.title.is_empty() {
         return Ok(Err("제목을 입력하세요.".into()));
+    }
+    if f.slug.is_empty() {
+        f.slug = loop {
+            let candidate = random_slug()?;
+            let taken = posts::Entity::find()
+                .filter(posts::Column::Slug.eq(candidate.clone()))
+                .one(&state.db)
+                .await?;
+            if taken.is_none() {
+                break candidate;
+            }
+        };
     }
     if !valid_slug(&f.slug) {
         return Ok(Err(
@@ -404,10 +424,9 @@ pub async fn upload(
 #[derive(Default)]
 pub struct ProjectForm {
     pub title: String,
-    pub slug: String,
     pub url: String,
+    pub repo_url: String,
     pub description: String,
-    pub sort_order: String,
     pub thumbnail: Option<String>,
 }
 
@@ -420,21 +439,11 @@ struct ProjectEdit {
     saved: bool,
 }
 
-pub async fn new_project(State(state): State<AppState>, _admin: Admin) -> Result<Response> {
-    let next = projects::Entity::find()
-        .all(&state.db)
-        .await?
-        .iter()
-        .map(|p| p.sort_order + 1)
-        .max()
-        .unwrap_or(0);
+pub async fn new_project(_admin: Admin) -> Result<Response> {
     page(
         ProjectEdit {
             id: None,
-            form: ProjectForm {
-                sort_order: next.to_string(),
-                ..Default::default()
-            },
+            form: ProjectForm::default(),
             error: None,
             saved: false,
         },
@@ -456,10 +465,9 @@ pub async fn edit_project(
             id: Some(id),
             form: ProjectForm {
                 title: p.title,
-                slug: p.slug,
                 url: p.url.unwrap_or_default(),
+                repo_url: p.repo_url.unwrap_or_default(),
                 description: p.description,
-                sort_order: p.sort_order.to_string(),
                 thumbnail: p.thumbnail,
             },
             error: None,
@@ -501,10 +509,9 @@ async fn read_project(mut multipart: Multipart) -> std::result::Result<ProjectIn
         let f = &mut input.form;
         match name.as_str() {
             "title" => f.title = text.trim().to_string(),
-            "slug" => f.slug = text.trim().to_string(),
             "url" => f.url = text.trim().to_string(),
+            "repo_url" => f.repo_url = text.trim().to_string(),
             "description" => f.description = text.trim().replace("\r\n", "\n"),
-            "sort_order" => f.sort_order = text.trim().to_string(),
             "remove_thumbnail" => input.remove_thumbnail = true,
             _ => {}
         }
@@ -540,12 +547,6 @@ async fn save_project(state: &AppState, id: Option<i64>, multipart: Multipart) -
     if form.title.is_empty() {
         return fail(form, "제목을 입력하세요.".into());
     }
-    if !valid_slug(&form.slug) {
-        return fail(
-            form,
-            "slug에는 영문자, 숫자, -, _, . 만 쓸 수 있습니다.".into(),
-        );
-    }
     if !form.url.is_empty()
         && !form.url.starts_with("https://")
         && !form.url.starts_with("http://")
@@ -556,15 +557,14 @@ async fn save_project(state: &AppState, id: Option<i64>, multipart: Multipart) -
             "링크는 http://, https:// 또는 /로 시작해야 합니다.".into(),
         );
     }
-    let Ok(sort_order) = form.sort_order.parse::<i32>() else {
-        return fail(form, "순서는 정수로 입력하세요.".into());
-    };
-    let mut dup = projects::Entity::find().filter(projects::Column::Slug.eq(form.slug.clone()));
-    if let Some(id) = id {
-        dup = dup.filter(projects::Column::Id.ne(id));
-    }
-    if dup.one(&state.db).await?.is_some() {
-        return fail(form, "같은 slug의 프로젝트가 이미 있습니다.".into());
+    if !form.repo_url.is_empty()
+        && !form.repo_url.starts_with("https://")
+        && !form.repo_url.starts_with("http://")
+    {
+        return fail(
+            form,
+            "레포 주소는 http:// 또는 https://로 시작해야 합니다.".into(),
+        );
     }
     if input.remove_thumbnail {
         form.thumbnail = None;
@@ -577,27 +577,31 @@ async fn save_project(state: &AppState, id: Option<i64>, multipart: Multipart) -
     }
     let now = Utc::now();
     let url = (!form.url.is_empty()).then(|| form.url.clone());
+    let repo_url = (!form.repo_url.is_empty()).then(|| form.repo_url.clone());
     let saved = match existing {
         Some(p) => {
             let mut m: projects::ActiveModel = p.into();
             m.title = Set(form.title);
-            m.slug = Set(form.slug);
             m.url = Set(url);
+            m.repo_url = Set(repo_url);
             m.description = Set(form.description);
             m.thumbnail = Set(form.thumbnail);
-            m.sort_order = Set(sort_order);
             m.updated_at = Set(now.into());
             m.update(&state.db).await?
         }
         None => {
+            let last = projects::Entity::find()
+                .order_by_desc(projects::Column::SortOrder)
+                .one(&state.db)
+                .await?;
             projects::ActiveModel {
                 id: NotSet,
                 title: Set(form.title),
-                slug: Set(form.slug),
                 url: Set(url),
+                repo_url: Set(repo_url),
                 description: Set(form.description),
                 thumbnail: Set(form.thumbnail),
-                sort_order: Set(sort_order),
+                sort_order: Set(last.map_or(0, |p| p.sort_order + 1)),
                 created_at: Set(now.into()),
                 updated_at: Set(now.into()),
             }
@@ -623,6 +627,36 @@ pub async fn update_project(
     multipart: Multipart,
 ) -> Result<Response> {
     save_project(&state, Some(id), multipart).await
+}
+
+#[derive(Deserialize)]
+pub struct Order {
+    ids: String,
+}
+
+pub async fn reorder_projects(
+    State(state): State<AppState>,
+    _admin: Admin,
+    Form(order): Form<Order>,
+) -> Result<Response> {
+    let Ok(ids) = order
+        .ids
+        .split(',')
+        .map(|s| s.trim().parse::<i64>())
+        .collect::<std::result::Result<Vec<_>, _>>()
+    else {
+        return Ok((StatusCode::BAD_REQUEST, "ids 형식이 올바르지 않습니다.").into_response());
+    };
+    let txn = state.db.begin().await?;
+    for (i, id) in ids.into_iter().enumerate() {
+        projects::Entity::update_many()
+            .col_expr(projects::Column::SortOrder, Expr::value(i as i32))
+            .filter(projects::Column::Id.eq(id))
+            .exec(&txn)
+            .await?;
+    }
+    txn.commit().await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 pub async fn delete_project(

@@ -5,7 +5,12 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(Init), Box::new(PostTags), Box::new(Sessions)]
+        vec![
+            Box::new(Init),
+            Box::new(PostTags),
+            Box::new(Sessions),
+            Box::new(ProjectRepo),
+        ]
     }
 }
 
@@ -127,6 +132,41 @@ impl MigrationTrait for Sessions {
         manager
             .get_connection()
             .execute_unprepared("DROP TABLE sessions;")
+            .await?;
+        Ok(())
+    }
+}
+
+struct ProjectRepo;
+
+impl MigrationName for ProjectRepo {
+    fn name(&self) -> &str {
+        "m20261214_000004_project_repo"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for ProjectRepo {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(
+                "ALTER TABLE projects DROP COLUMN slug;
+                 ALTER TABLE projects ADD COLUMN repo_url TEXT;",
+            )
+            .await?;
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .get_connection()
+            .execute_unprepared(
+                "ALTER TABLE projects DROP COLUMN repo_url;
+                 ALTER TABLE projects ADD COLUMN slug TEXT UNIQUE;
+                 UPDATE projects SET slug = id::text;
+                 ALTER TABLE projects ALTER COLUMN slug SET NOT NULL;",
+            )
             .await?;
         Ok(())
     }
