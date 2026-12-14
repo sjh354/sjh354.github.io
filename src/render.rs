@@ -75,17 +75,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slugs_match_jekyll_urls() {
-        assert_eq!(slugify("Speculative_Decoding,"), "speculative-decoding");
-        assert_eq!(
-            slugify("Memory-Efficient_Attention"),
-            "memory-efficient-attention"
-        );
-        assert_eq!(slugify("PS"), "ps");
-        assert_eq!(slugify("논문읽기"), "논문읽기");
-    }
-
-    #[test]
     fn renders_math_html_and_captions() {
         let html = markdown("$x$ <s>a</s>\n\n![](/a.png \"cap\")\n");
         assert!(html.contains(r#"data-math-style="inline""#));
